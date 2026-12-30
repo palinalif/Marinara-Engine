@@ -880,6 +880,8 @@ import {
 import { recordLorebookActivations } from "../lorebook/activation-stats.js";
 import {
   buildAvailableSpriteCharacter,
+  addAvailableIkiCues,
+  resolveIkiCueAgentIds,
   completeRequiredSpriteExpressionEntries,
   normalizeRequiredSpriteExpressionIds,
   playerTurnAwaitsExpression,
@@ -7725,15 +7727,27 @@ export function createGenerationRunner(
               expressions: string[];
               expressionChoices?: string[];
             }> = [];
+            const avatarAgentIds =
+              chatMode === "roleplay" ? await resolveIkiCueAgentIds(chatMeta.enableAgents, chatActiveAgentIds) : [];
             for (const char of agentContext.characters) {
-              if (restrictToSelectedSprites && !selectedSpriteIds.has(char.id)) continue;
-              // #10076: the worn Form's or Outfit's sprite folder comes first.
-              const sprites = await listCharacterSprites(char.id, {
-                link: char.wardrobeSpriteLink,
-                linkedFolderIds: char.wardrobeSpriteFolderIds,
-              });
-              if (!sprites) continue;
-              const spriteCharacter = buildAvailableSpriteCharacter(char.id, char.name, sprites, spriteDisplayModes);
+              // #10076: the worn Form's or Outfit's sprite folder comes first. Avatar selection is separate
+              // from sprite selection, so hiding a full-body sprite must not hide a model's cues.
+              const sprites =
+                !restrictToSelectedSprites || selectedSpriteIds.has(char.id)
+                  ? await listCharacterSprites(char.id, {
+                      link: char.wardrobeSpriteLink,
+                      linkedFolderIds: char.wardrobeSpriteFolderIds,
+                    })
+                  : null;
+              const base = sprites
+                ? buildAvailableSpriteCharacter(char.id, char.name, sprites, spriteDisplayModes)
+                : null;
+              const spriteCharacter = await addAvailableIkiCues(
+                base,
+                { ownerType: "character", ownerId: char.id },
+                char.name,
+                avatarAgentIds,
+              );
               if (spriteCharacter) perChar.push(spriteCharacter);
             }
             const includePersonaSprite =
@@ -7751,15 +7765,16 @@ export function createGenerationRunner(
                 link: persona?.wardrobeSpriteLink,
                 linkedFolderIds: persona?.wardrobeSpriteFolderIds,
               });
-              if (sprites) {
-                const spritePersona = buildAvailableSpriteCharacter(
-                  userIdentityId,
-                  personaName,
-                  sprites,
-                  spriteDisplayModes,
-                );
-                if (spritePersona) perChar.push(spritePersona);
-              }
+              const base = sprites
+                ? buildAvailableSpriteCharacter(userIdentityId, personaName, sprites, spriteDisplayModes)
+                : null;
+              const spritePersona = await addAvailableIkiCues(
+                base,
+                { ownerType: identity?.source === "character" ? "character" : "persona", ownerId: userIdentityId },
+                personaName,
+                avatarAgentIds,
+              );
+              if (spritePersona) perChar.push(spritePersona);
             }
             if (perChar.length > 0) {
               agentContext.memory._availableSprites = perChar;

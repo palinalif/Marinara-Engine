@@ -326,8 +326,10 @@ function OwnerAvatarSetup({
         <Suspense fallback={<Spinner size="md" className="text-[var(--muted-foreground)]" />}>
           <KindPanel owner={owner} config={config} onChanged={onChanged} />
           {/* It draws through sprite generation, which a phone's own core does not have. */}
-          {agentId === AVATAR_2D_AGENT_ID && !RUNS_ON_PHONE ? (
-            <GenerationPanel owner={owner} config={config} onChanged={onChanged} />
+          {agentId === AVATAR_2D_AGENT_ID &&
+          !RUNS_ON_PHONE &&
+          (focusedKind === "pngtuber" || focusedKind === "mesh-avatar") ? (
+            <GenerationPanel key={focusedKind} kind={focusedKind} owner={owner} config={config} onChanged={onChanged} />
           ) : null}
         </Suspense>
       </div>

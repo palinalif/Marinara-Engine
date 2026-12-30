@@ -119,6 +119,16 @@ assert.equal(resolveIkiExpression(data, { ...frame, label: "happy" }), "Happy");
 assert.equal(resolveIkiExpression(data, { ...frame, emotion: "happy" }), "Happy");
 assert.equal(resolveIkiExpression(data, { ...frame, label: "unknown" }), null);
 assert.equal(resolveIkiMotion(data, { ...frame, motion: { name: "scene_happy", sequence: 1 } }), "Scene_Happy");
+assert.equal(resolveIkiMotion(data, { ...frame, label: "happy" }), "Scene_Happy");
+assert.equal(resolveIkiExpression(data, { ...frame, label: "scene_happy" }), "Happy");
+assert.equal(
+  resolveIkiMotion(data, { ...frame, emotion: "happy" }),
+  null,
+  "classifier fluctuations alone don't start long authored scenes",
+);
+assert.equal(resolveIkiMotion(data, { ...frame, label: "unknown" }), null);
+assert.equal(resolveIkiMotion(data, { ...frame, label: "neutral" }), null);
+
 const badCanvas = {
   ...input,
   bytes: Buffer.from(JSON.stringify({ ...model, canvas: { width: 100000, height: 100000 } })),

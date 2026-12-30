@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import type { IkiAvatarData } from "@marinara-engine/shared";
+import { AVATAR_EMOTIONS, type IkiAvatarData } from "@marinara-engine/shared";
 import { useAvatarModelActions } from "../../../../hooks/use-avatar-models";
 import { showConfirmDialog } from "../../../../lib/app-dialogs";
 import type { AvatarKindSetupPanelProps } from "../../contract";
@@ -83,9 +83,10 @@ export function IkiSetupPanel({ owner, config, onChanged }: AvatarKindSetupPanel
         ))}
       </ModelSection>
       {data ? (
-        <ModelSection title={t("avatars.vrm.expressions.title")} description={t("avatars.iki.expressionsHelp")}>
+        <ModelSection title={t("avatars.iki.expressionsTitle")} description={t("avatars.iki.expressionsHelp")}>
           <ExpressionBindings
             data={data}
+            slots={AVATAR_EMOTIONS}
             saving={busy}
             onChange={(expressionMap) => {
               const next = { ...data, expressionMap };

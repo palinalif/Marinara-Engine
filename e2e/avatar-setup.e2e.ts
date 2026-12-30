@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { AVATAR_EMOTIONS, AVATAR_EXTRA_FEELINGS, PNGTUBER_DEFAULT_MOTION } from "@marinara-engine/shared";
 import { chooseOption } from "./select-field.js";
 import { seedUIState, prepareApp, type UIStateSeed } from "./ui-state-fixture.js";
+import { meshAvatarFiles, paintPng, solid, zipFiles } from "../scripts/regressions/fixtures/avatar-2d-fixtures.js";
 
 // #7537 and #7915: expression sprites preview in setup, but chats require a saved, enabled avatar.
 // The 2D Avatars agent page shows one set of controls (the
@@ -101,6 +102,122 @@ function collectFailedAvatarLoads(page: Page) {
   return failed;
 }
 
+test("Iki setup shows only its own controls and keeps other saved avatar kinds and bindings", async ({
+  page,
+  request,
+}, info) => {
+  const response = await request.post("/api/characters", { data: { data: { name: runName("Iki setup fixture") } } });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const { id } = (await response.json()) as { id: string };
+  const path = `/api/avatar-models/character/${id}`;
+  const binding = { target: "Thinking", source: "user", confidence: 1 };
+  const pngtuber = {
+    source: "sprites",
+    layers: { neutral: { base: { source: "sprite", label: "neutral" } } },
+    expressionMap: { neutral: { target: "neutral", source: "sprite-label", confidence: 1 } },
+    motion: PNGTUBER_DEFAULT_MOTION,
+  };
+  try {
+    const png = await paintPng(4, 4, solid(200, 40, 60));
+    const model = {
+      version: 1,
+      name: "Iki setup fixture",
+      canvas: { width: 16, height: 16 },
+      // Deliberately no eye or mouth control: automatic rig motion requires the corresponding parameters.
+      parameters: [{ id: "ParamGesture", min: 0, max: 1, default: 0 }],
+      parts: [
+        {
+          id: "card",
+          order: 0,
+          width: 4,
+          height: 4,
+          texture: { index: 0, uv: { x: 0, y: 0, width: 1, height: 1 } },
+          transform: { x: 0, y: 0 },
+          bindings: [],
+          color: [1, 1, 1, 1],
+        },
+      ],
+      textures: [{ source: `data:image/png;base64,${png.toString("base64")}` }],
+      expressions: ["Thinking", "Happy"].map((id) => ({
+        id,
+        description: `${id} face`,
+        parameters: [{ parameter: "ParamGesture", value: 0.5, blend: "overwrite" }],
+      })),
+    };
+    const imported = await request.post(`${path}/import`, {
+      multipart: {
+        kind: "iki",
+        file: { name: "test.iki", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(model)) },
+      },
+    });
+    expect(imported.ok(), await imported.text()).toBeTruthy();
+    const meshImport = await request.post(`${path}/import`, {
+      multipart: {
+        kind: "mesh-avatar",
+        file: { name: "test.mavatar", mimeType: "application/zip", buffer: zipFiles(await meshAvatarFiles()) },
+      },
+    });
+    expect(meshImport.ok(), await meshImport.text()).toBeTruthy();
+    const original = await (await request.get(path)).json();
+    const configured = await request.put(path, {
+      data: {
+        activeKind: "iki",
+        kinds: {
+          pngtuber,
+          iki: {
+            ...original.kinds.iki,
+            expressionMap: { ...original.kinds.iki.expressionMap, aa: binding, blink: binding },
+          },
+        },
+      },
+    });
+    expect(configured.ok(), await configured.text()).toBeTruthy();
+    const before = await configured.json();
+
+    await preparePage(page, id, { agentDetailId: "2d-avatars" });
+    await page.goto("/");
+    const setup = page.locator('[data-avatar-setup="2d-avatars"]');
+    const iki = setup.locator("[data-avatar-iki-setup]");
+    await expect(iki).toBeVisible({ timeout: FIRST_LOAD_TIMEOUT_MS });
+    await expect(setup.getByRole("radio", { name: /Iki \/ Kanadeus/u })).toBeChecked();
+    await expect(setup.getByRole("heading", { name: "Make an avatar from a sprite" })).toHaveCount(0);
+    await expect(setup.getByRole("button", { name: "Make mesh avatar" })).toHaveCount(0);
+    await expect(setup.getByRole("button", { name: "Make faces from the avatar" })).toHaveCount(0);
+    for (const name of ["Neutral", "Happy", "Angry", "Sad", "Relaxed", "Surprised"]) {
+      await expect(iki.getByRole("combobox", { name, exact: true })).toBeVisible();
+    }
+    for (const name of ["Mouth: A", "Mouth: I", "Mouth: U", "Mouth: E", "Mouth: O", "Blink"]) {
+      await expect(iki.getByRole("combobox", { name, exact: true })).toHaveCount(0);
+    }
+    await expect(iki.getByText(/standard.*parameters/i)).toBeVisible();
+    await chooseOption(page, iki.getByRole("combobox", { name: "Happy", exact: true }), "Thinking");
+    await expect
+      .poll(async () => (await (await request.get(path)).json()).kinds.iki.expressionMap.happy)
+      .toEqual(binding);
+    const after = await (await request.get(path)).json();
+    expect(after.kinds.iki.expressionMap.aa).toEqual(binding);
+    expect(after.kinds.iki.expressionMap.blink).toEqual(binding);
+    expect(after.kinds.pngtuber).toEqual(before.kinds.pngtuber);
+    expect(after.kinds["mesh-avatar"]).toEqual(before.kinds["mesh-avatar"]);
+
+    await setup.getByRole("radio", { name: /PNGTuber sprites/u }).check();
+    await expect(setup.getByRole("button", { name: "Make faces from the avatar" })).toBeVisible();
+    await expect(setup.getByRole("button", { name: "Make mesh avatar" })).toHaveCount(0);
+    await expect(iki).toHaveCount(0);
+    await setup.getByRole("radio", { name: /Mesh avatar/u }).check();
+    await expect(setup.getByRole("button", { name: "Make mesh avatar" })).toBeVisible();
+    await expect(setup.getByRole("button", { name: "Make faces from the avatar" })).toHaveCount(0);
+    await expect(iki).toHaveCount(0);
+    await setup.getByRole("radio", { name: /Iki \/ Kanadeus/u }).check();
+    await expect(iki.getByRole("combobox", { name: "Happy", exact: true })).toHaveAttribute("data-value", "Thinking");
+    await expect(setup.getByRole("heading", { name: "Make an avatar from a sprite" })).toHaveCount(0);
+    expect(await (await request.get(path)).json()).toEqual(after);
+    await page.screenshot({ path: info.outputPath("iki-setup.png"), animations: "disabled", fullPage: true });
+  } finally {
+    await request.delete(`/api/characters/${id}`).catch(() => undefined);
+  }
+});
+
 test("2D Avatars previews sprites with chats off by default and saves a PNGTuber when enabled", async ({
   page,
   request,
@@ -179,12 +296,14 @@ test("2D Avatars previews sprites with chats off by default and saves a PNGTuber
         .getByRole("group", { name: "neutral: Mouth open", exact: true })
         .getByRole("img", { name: "neutral: Mouth open", exact: true }),
     ).toBeVisible();
+    await setup.getByRole("radio", { name: /Mesh avatar/u }).check();
     await expect(setup.getByRole("group", { name: "Sprite to use", exact: true }).getByRole("button")).toHaveText([
       "neutral",
       "happy",
       "crying",
       "full idle",
     ]);
+    await setup.getByRole("radio", { name: /PNGTuber sprites/u }).check();
     await page.screenshot({ path: info.outputPath("avatar-setup-sprites.png"), animations: "disabled" });
     // Opting in saves the preview's real layer data together with enabled, so a reload can show it.
     await showInChats.focus();

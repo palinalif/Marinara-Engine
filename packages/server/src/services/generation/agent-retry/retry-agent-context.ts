@@ -118,6 +118,8 @@ import {
 import { resolveLorebookScopeExclusions } from "../../lorebook/game-lorebook-scope.js";
 import {
   buildAvailableSpriteCharacter,
+  addAvailableIkiCues,
+  resolveIkiCueAgentIds,
   playerTurnAwaitsExpression,
   normalizeSpriteDisplayModes,
 } from "../../../routes/generate/expression-agent-utils.js";
@@ -1045,14 +1047,23 @@ export async function buildRetryAgentContext(args: {
         expressions: string[];
         expressionChoices?: string[];
       }> = [];
+      const avatarAgentIds =
+        chatMode === "roleplay" ? await resolveIkiCueAgentIds(chatMeta.enableAgents, chatMeta.activeAgentIds) : [];
       for (const char of agentContext.characters) {
-        if (restrictToSelectedSprites && !selectedSpriteIds.has(char.id)) continue;
-        const sprites = await listCharacterSprites(char.id, {
-          link: char.wardrobeSpriteLink,
-          linkedFolderIds: char.wardrobeSpriteFolderIds,
-        });
-        if (!sprites) continue;
-        const spriteCharacter = buildAvailableSpriteCharacter(char.id, char.name, sprites, spriteDisplayModes);
+        const sprites =
+          !restrictToSelectedSprites || selectedSpriteIds.has(char.id)
+            ? await listCharacterSprites(char.id, {
+                link: char.wardrobeSpriteLink,
+                linkedFolderIds: char.wardrobeSpriteFolderIds,
+              })
+            : null;
+        const base = sprites ? buildAvailableSpriteCharacter(char.id, char.name, sprites, spriteDisplayModes) : null;
+        const spriteCharacter = await addAvailableIkiCues(
+          base,
+          { ownerType: "character", ownerId: char.id },
+          char.name,
+          avatarAgentIds,
+        );
         if (spriteCharacter) perChar.push(spriteCharacter);
       }
       const includePersonaSprite =
@@ -1071,15 +1082,24 @@ export async function buildRetryAgentContext(args: {
           link: personaContext.wardrobeSpriteLink,
           linkedFolderIds: personaContext.wardrobeSpriteFolderIds,
         });
-        if (sprites) {
-          const spritePersona = buildAvailableSpriteCharacter(
-            personaContext.identityId,
-            personaContext.personaName,
-            sprites,
-            spriteDisplayModes,
-          );
-          if (spritePersona) perChar.push(spritePersona);
-        }
+        const base = sprites
+          ? buildAvailableSpriteCharacter(
+              personaContext.identityId,
+              personaContext.personaName,
+              sprites,
+              spriteDisplayModes,
+            )
+          : null;
+        const spritePersona = await addAvailableIkiCues(
+          base,
+          {
+            ownerType: personaContext.identitySource === "character" ? "character" : "persona",
+            ownerId: personaContext.identityId,
+          },
+          personaContext.personaName,
+          avatarAgentIds,
+        );
+        if (spritePersona) perChar.push(spritePersona);
       }
       const expressionTargetIds = new Set<string>();
       const lastSpeakerId = lastAssistant ? messageSpeakerId(lastAssistant) : null;

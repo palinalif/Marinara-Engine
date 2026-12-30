@@ -85,17 +85,19 @@ export function ExpressionBindings({
   data,
   saving,
   onChange,
+  slots = AVATAR_EXPRESSION_SLOTS,
 }: {
   data: { expressionMap: AvatarExpressionMap; expressionNames?: string[] };
   saving: boolean;
   onChange: (map: AvatarExpressionMap) => void;
+  slots?: readonly AvatarExpressionSlot[];
 }) {
   const { t } = useTranslation();
   const idPrefix = useId();
   const names = data.expressionNames ?? [];
   return (
     <div className="grid grid-cols-2 gap-2">
-      {AVATAR_EXPRESSION_SLOTS.map((slot: AvatarExpressionSlot) => {
+      {slots.map((slot) => {
         const binding = data.expressionMap[slot];
         const target = binding?.target ?? "";
         const id = `${idPrefix}-${slot}`;

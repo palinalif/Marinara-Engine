@@ -33,7 +33,7 @@ import {
   type ImagePromptReviewItem,
 } from "../../../components/ui/ImagePromptReviewModal";
 import { useCharacterSheetReference } from "../../../components/ui/character-sheet-reference";
-import { avatarModelKeys, type AvatarKindSetupPanelProps } from "../contract";
+import { avatarModelKeys, type AvatarGenerationPanelProps } from "../contract";
 import { TALKING_HEAD_FACE_LABEL_KEYS, errorMessage } from "../renderers/pngtuber/PngtuberSetupPanel";
 import {
   TALKING_HEAD_FACE_KEYS,
@@ -90,7 +90,7 @@ function spriteGeneratorSeed(
   };
 }
 
-export function AvatarGenerationPanel({ owner, config, onChanged }: AvatarKindSetupPanelProps) {
+export function AvatarGenerationPanel({ owner, config, onChanged, kind }: AvatarGenerationPanelProps) {
   const { t } = useTranslation();
   const { data: spriteList, isLoading } = useCharacterSprites(owner.ownerId);
   const { data: capabilities } = useSpriteCapabilities();
@@ -168,6 +168,7 @@ export function AvatarGenerationPanel({ owner, config, onChanged }: AvatarKindSe
   };
 
   const unavailable = capabilities?.imageProcessingAvailable === false;
+  const pngtuber = kind === "pngtuber";
 
   return (
     <section
@@ -178,10 +179,12 @@ export function AvatarGenerationPanel({ owner, config, onChanged }: AvatarKindSe
         <h3 id="avatar-generation-title" className="text-sm font-semibold text-[var(--foreground)]">
           {t("avatars.generation.title")}
         </h3>
-        <p className="text-[0.6875rem] text-[var(--muted-foreground)]">{t("avatars.generation.description")}</p>
+        {pngtuber && (
+          <p className="text-[0.6875rem] text-[var(--muted-foreground)]">{t("avatars.generation.description")}</p>
+        )}
       </div>
 
-      {unavailable ? null : (
+      {!pngtuber || unavailable ? null : (
         <div className="space-y-1.5">
           <div className="flex flex-wrap gap-2">
             <button
@@ -217,8 +220,10 @@ export function AvatarGenerationPanel({ owner, config, onChanged }: AvatarKindSe
       {unavailable ? (
         <p className="text-xs text-[var(--muted-foreground)]">{t("avatars.generation.unavailable")}</p>
       ) : isLoading ? null : sprites.length === 0 ? (
-        <p className="text-xs text-[var(--muted-foreground)]">{t("avatars.generation.noSprites")}</p>
-      ) : (
+        <p className="text-xs text-[var(--muted-foreground)]">
+          {t(pngtuber ? "avatars.generation.noSprites" : "avatars.generation.meshNoSprites")}
+        </p>
+      ) : pngtuber ? (
         <>
           {imageConnections.length > 0 ? (
             <label className="flex flex-col gap-1 text-[0.6875rem] font-medium text-[var(--muted-foreground)] md:max-w-sm">
@@ -253,19 +258,21 @@ export function AvatarGenerationPanel({ owner, config, onChanged }: AvatarKindSe
             reviewPrompts={reviewPrompts}
             onChanged={onChanged}
           />
-          <div className="border-t border-[var(--border)]" />
-          <MeshAvatarSection owner={owner} sprites={sprites} onChanged={onChanged} />
         </>
+      ) : (
+        <MeshAvatarSection owner={owner} sprites={sprites} onChanged={onChanged} />
       )}
 
-      <ImagePromptReviewModal
-        open={reviewItems.length > 0}
-        items={reviewItems}
-        onCancel={() => closeReview(null)}
-        onConfirm={(overrides) => closeReview(overrides)}
-      />
+      {pngtuber && (
+        <ImagePromptReviewModal
+          open={reviewItems.length > 0}
+          items={reviewItems}
+          onCancel={() => closeReview(null)}
+          onConfirm={(overrides) => closeReview(overrides)}
+        />
+      )}
       <Suspense fallback={null}>
-        {facesOpen && seed?.avatarUrl ? (
+        {pngtuber && facesOpen && seed?.avatarUrl ? (
           <SpriteGenerationModal
             open
             onClose={() => setFacesOpen(null)}

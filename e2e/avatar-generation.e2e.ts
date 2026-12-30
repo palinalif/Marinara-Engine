@@ -150,6 +150,12 @@ async function setSheet(body: Buffer) {
     .toBuffer();
 }
 
+declare global {
+  interface Window {
+    __renderAvatarGeneration?: (kind: "pngtuber" | "mesh-avatar") => void;
+  }
+}
+
 async function mountGenerationPanel(page: Page, ownerId: string) {
   await prepareViteFixtureDependencies(page);
   await page.evaluate(async (ownerId) => {
@@ -166,17 +172,23 @@ async function mountGenerationPanel(page: Page, ownerId: string) {
     mount.style.cssText =
       "position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--background);color:var(--foreground);padding:12px";
     document.body.append(mount);
-    ReactDOM.createRoot(mount).render(
-      React.createElement(
-        QueryClientProvider,
-        { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
-        React.createElement(AvatarGenerationPanel as never, {
-          owner: { ownerType: "character", ownerId },
-          config: null,
-          onChanged: () => {},
-        }),
-      ),
-    );
+    const root = ReactDOM.createRoot(mount);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    window.__renderAvatarGeneration = (kind) =>
+      root.render(
+        React.createElement(
+          QueryClientProvider,
+          { client },
+          React.createElement(AvatarGenerationPanel as never, {
+            key: kind,
+            kind,
+            owner: { ownerType: "character", ownerId },
+            config: null,
+            onChanged: () => {},
+          }),
+        ),
+      );
+    window.__renderAvatarGeneration("pngtuber");
   }, ownerId);
   return page.locator("[data-avatar-generation]");
 }
@@ -302,6 +314,7 @@ test("Cancel stops the picture being made, and avatars made from a sprite keep i
       .toMatchObject({ source: "file", path: expect.stringMatching(/^pngtuber\/.+\.png$/u) });
 
     // ── Cancel while the vision model looks at the sprite for the mesh avatar ──
+    await page.evaluate(() => window.__renderAvatarGeneration?.("mesh-avatar"));
     await chooseConnection(
       page,
       // Renamed from "Chat connection" in #8456.

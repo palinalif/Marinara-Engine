@@ -1,9 +1,10 @@
 import { IkiMotion, IkiPlayer } from "@ikijs/engine";
-import { loadIkiModel, StandardParameter, type IkiModel } from "@ikijs/format";
+import { DEFAULT_LOOP, loadIkiModel, StandardParameter, type IkiModel } from "@ikijs/format";
 import { avatarModelFilePath, type AvatarFrameInput } from "@marinara-engine/shared";
 import { api } from "../../../../lib/api-client";
 import type { AvatarRenderer, AvatarRendererMountOptions } from "../../contract";
 import { ikiMouthWidth, resolveIkiExpression, resolveIkiMotion } from "./iki-face";
+import { ikiReleasedMouthParameters, withIkiIdleLoop } from "./iki-idle";
 
 // Like mesh-avatar, all Iki avatars share one detached, stencil-enabled WebGL context.
 // renderFrame() explicitly binds its player program; the director controls timing.
@@ -68,6 +69,7 @@ export function createAvatarRenderer(): AvatarRenderer {
   let playing = false;
   let wasTalking = false;
   const defaults = new Map<string, number>();
+  const idleParams = new Set<string>();
 
   const onLost = () => void showSprites("the WebGL context was lost");
   function teardown() {
@@ -172,11 +174,18 @@ export function createAvatarRenderer(): AvatarRenderer {
       for (const id of expressionParams) {
         if (id.startsWith("ParamMouth") && !STANDARD_IDS.has(id)) player.setParameter(id, defaults.get(id) ?? 0);
       }
+      // Authored idle loops can hold painted mouth variants too. Do not let those mask live lip-sync;
+      // the runtime reapplies the resting loop automatically when speech ends.
+      for (const id of idleParams) {
+        if (id.startsWith("ParamMouth") && !STANDARD_IDS.has(id)) player.setParameter(id, defaults.get(id) ?? 0);
+      }
       player.setParameter(StandardParameter.MouthOpen, frame.mouthOpen);
       player.setParameter(StandardParameter.MouthWidth, ikiMouthWidth(frame.viseme));
-    } else if (wasTalking && !playing) {
-      for (const id of [StandardParameter.MouthOpen, StandardParameter.MouthWidth]) {
-        if (!expressionParams.has(id)) player.setParameter(id, defaults.get(id) ?? 0);
+    } else if (wasTalking) {
+      // A gesture may still be playing when speech ends. If its curves do not drive the
+      // standard mouth, the last host viseme would otherwise remain stuck open indefinitely.
+      for (const id of ikiReleasedMouthParameters(model, expressionParams, idleParams, motion.activeMotion())) {
+        player.setParameter(id, defaults.get(id) ?? 0);
       }
     }
     wasTalking = talking;
@@ -209,8 +218,15 @@ export function createAvatarRenderer(): AvatarRenderer {
         if (status.failedTextures.length || status.superseded) throw new Error("Iki textures could not be loaded");
         model = loaded;
         for (const p of loaded.parameters) defaults.set(p.id, p.default);
-        motion = new IkiMotion(
+        const motionModel = withIkiIdleLoop(
           loaded,
+          mountOptions.config.features.idleMotion && !mountOptions.reducedMotion,
+        );
+        for (const clip of motionModel.loops?.[DEFAULT_LOOP] ?? []) {
+          for (const curve of clip.curves) idleParams.add(curve.parameter);
+        }
+        motion = new IkiMotion(
+          motionModel,
           (id) => next.getParameter(id),
           (id, value) => next.setParameter(id, value),
         );

@@ -1,4 +1,13 @@
 import {
+  AVATAR_2D_AGENT_ID,
+  AVATAR_AGENT_IDS,
+  AVATAR_KIND_AGENT,
+  AVATAR_KINDS,
+  AVATAR_EMOTIONS,
+  mapSpriteExpressionToAvatarEmotion,
+  type AvatarConfig,
+  type AvatarEmotion,
+  type AvatarOwnerRef,
   findSpriteExpressionFacetMatches,
   inferExpressionCandidates,
   isSpriteTalkOrBlinkFrame,
@@ -8,6 +17,7 @@ import {
 } from "@marinara-engine/shared";
 import { buildSpriteExpressionChoices } from "../../services/game/sprite.service.js";
 import { parseExtra } from "../../services/generation/prompt-attachments.js";
+import { readAvatarConfig } from "../../services/avatars/storage.js";
 
 /**
  * Whether the player's latest message still needs the persona's expression: no reply after it has had its own
@@ -34,6 +44,11 @@ export type AvailableSpriteCharacter = {
   expressions: string[];
   expressionChoices?: string[];
   expressionAliases?: Record<string, string>;
+  /** Exact authored expression labels and one-shot motion names for the shown Iki model. */
+  ikiExpressionNames?: string[];
+  ikiMotionNames?: string[];
+  /** The owner-specific standard emotion bindings, for compatible aliases and keyword fallback. */
+  ikiEmotionAliases?: Partial<Record<AvatarEmotion, string>>;
   /** Handles in sprite folders a wardrobe item links but the chat doesn't wear (#10095): no plain roll lands on them. */
   heldBack?: string[];
 };
@@ -141,6 +156,142 @@ export function buildAvailableSpriteCharacter(
     expressionAliases,
     ...(heldBack.length > 0 ? { heldBack } : {}),
   };
+}
+
+/** Model names are author-controlled labels, not prompt instructions. Keep a small, plain vocabulary. */
+function safeIkiCueNames(names: readonly string[] | undefined): string[] {
+  return uniqueStrings((names ?? []).filter((name) => /^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,79}$/u.test(name)))
+    .filter(
+      (name) =>
+        !/^(?:scene[ _.-])?(?:idle|rest|neutral|breath(?:ing)?|blink(?:ing)?|mouth|viseme)(?:$|[ _.-])/iu.test(name),
+    )
+    .slice(0, 64);
+}
+
+/** Extend the existing Expression Engine vocabulary only when this enabled avatar is the kind the chat will show.
+ *  Keep one-shot animations separate: the LLM must explicitly choose a whole name, never a random fallback. */
+export function mergeIkiAvatarCues(
+  base: AvailableSpriteCharacter | null,
+  characterId: string,
+  characterName: string,
+  config: AvatarConfig | null,
+  enabledAgentIds: readonly string[],
+): AvailableSpriteCharacter | null {
+  if (!config?.enabled || !enabledAgentIds.includes(AVATAR_2D_AGENT_ID)) return base;
+  const shows = (kind: (typeof AVATAR_KINDS)[number]) =>
+    !!config.kinds[kind] && enabledAgentIds.includes(AVATAR_KIND_AGENT[kind]);
+  const active = config.activeKind && shows(config.activeKind) ? config.activeKind : AVATAR_KINDS.find(shows);
+  if (active !== "iki" || !config.kinds.iki) return base;
+  const ikiExpressionNames = safeIkiCueNames(config.kinds.iki.expressionNames);
+  const ikiMotionNames = config.features.idleMotion ? safeIkiCueNames(config.kinds.iki.motionNames) : [];
+  const ikiEmotionAliases: Partial<Record<AvatarEmotion, string>> = {};
+  for (const emotion of AVATAR_EMOTIONS) {
+    if (emotion === "neutral") continue;
+    const target = config.kinds.iki.expressionMap[emotion]?.target;
+    const expression = ikiExpressionNames.find((name) => name.toLowerCase() === target?.toLowerCase());
+    if (expression) ikiEmotionAliases[emotion] = expression;
+  }
+  const expressions = uniqueStrings([
+    ...(base?.expressions ?? []),
+    "neutral",
+    ...ikiExpressionNames,
+    ...ikiMotionNames,
+  ]);
+  const expressionAliases = Object.assign(Object.create(null) as Record<string, string>, base?.expressionAliases);
+  for (const expression of expressions) expressionAliases[expression] ??= expression;
+  const expressionChoices = uniqueStrings([
+    ...(base?.expressionChoices ?? base?.expressions ?? []),
+    "neutral",
+    ...ikiExpressionNames,
+  ]);
+  return {
+    ...base,
+    characterId,
+    characterName,
+    expressions,
+    expressionChoices,
+    expressionAliases,
+    ikiExpressionNames,
+    ikiMotionNames,
+    ikiEmotionAliases,
+  };
+}
+
+/** Match the stage: only avatar capability packages both enabled in this chat and installed as active. */
+export function selectIkiCueAgentIds(enabled: unknown, activeIds: unknown, installedIds: readonly string[]): string[] {
+  if ((enabled !== true && enabled !== "true") || !Array.isArray(activeIds)) return [];
+  return AVATAR_AGENT_IDS.filter((id) => activeIds.includes(id) && installedIds.includes(id));
+}
+
+export async function resolveIkiCueAgentIds(enabled: unknown, activeIds: unknown): Promise<string[]> {
+  const wanted = selectIkiCueAgentIds(enabled, activeIds, AVATAR_AGENT_IDS);
+  if (!wanted.includes(AVATAR_2D_AGENT_ID)) return [];
+  try {
+    const { capabilityPackageManager } = await import("../../services/capability-packages/package-manager.service.js");
+    const installed = await capabilityPackageManager.installed();
+    return selectIkiCueAgentIds(
+      enabled,
+      activeIds,
+      installed.filter((item) => item.status === "active").map((item) => item.id),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Model-specific faces are preferred for clear emotional cues; long animations stay deliberate. */
+export function buildIkiCuePromptLines(
+  character: Pick<AvailableSpriteCharacter, "ikiExpressionNames" | "ikiMotionNames">,
+): string[] {
+  const lines: string[] = [];
+  if (character.ikiExpressionNames?.length) {
+    lines.push(
+      "  Choose the exact authored face that best matches this character's words or actions; use neutral only when genuinely calm or unclear. Avoid exaggerated reactions unless the scene supports them.",
+    );
+  }
+  if (character.ikiMotionNames?.length) {
+    lines.push(
+      `  Optional one-shot avatar animations (choose an exact name only when this character performs that action; otherwise use a face above): ${character.ikiMotionNames.join(", ")}`,
+    );
+  }
+  return lines;
+}
+
+/** Read an owner's avatar only when 2D Avatars is active; a missing or broken avatar never loses the sprite choices. */
+export async function addAvailableIkiCues(
+  base: AvailableSpriteCharacter | null,
+  owner: AvatarOwnerRef,
+  characterName: string,
+  enabledAgentIds: readonly string[],
+): Promise<AvailableSpriteCharacter | null> {
+  if (!enabledAgentIds.includes(AVATAR_2D_AGENT_ID)) return base;
+  const config = await readAvatarConfig(owner).catch(() => null);
+  return mergeIkiAvatarCues(base, owner.ownerId, characterName, config, enabledAgentIds);
+}
+
+function withoutIkiMotions(character: AvailableSpriteCharacter): string[] {
+  const motionNames = new Set((character.ikiMotionNames ?? []).map((name) => name.toLowerCase()));
+  const expressions = new Set((character.ikiExpressionNames ?? []).map((name) => name.toLowerCase()));
+  return character.expressions.filter(
+    (name) => !motionNames.has(name.toLowerCase()) || expressions.has(name.toLowerCase()),
+  );
+}
+
+function resolveIkiEmotionAlias(character: AvailableSpriteCharacter, label: string): string | null {
+  const emotion = mapSpriteExpressionToAvatarEmotion(label)?.emotion;
+  return emotion ? (character.ikiEmotionAliases?.[emotion] ?? null) : null;
+}
+
+/** Unlike a sprite gallery, a model always has a neutral resting face. Do not roll theatrics when the text is quiet. */
+function pickIkiFallbackExpression(character: AvailableSpriteCharacter, sourceText: string): string {
+  for (const candidate of inferExpressionCandidates(sourceText)) {
+    if (candidate === "neutral") break;
+    const face = character.ikiExpressionNames?.find((name) => name.toLowerCase() === candidate.toLowerCase());
+    if (face) return face;
+    const alias = resolveIkiEmotionAlias(character, candidate);
+    if (alias) return alias;
+  }
+  return "neutral";
 }
 
 export function normalizeRequiredSpriteExpressionIds(value: unknown): string[] {
@@ -424,12 +575,14 @@ export function completeRequiredSpriteExpressionEntries<T extends SpriteExpressi
     if (!character) continue;
 
     const sourceText = options.sourceTextByCharacterId?.get(characterId) ?? options.defaultSourceText ?? "";
-    const expression = pickFallbackExpression(
-      character.expressions,
-      sourceText,
-      character.expressionAliases,
-      character.heldBack ? new Set(character.heldBack) : undefined,
-    );
+    const expression = character.ikiExpressionNames
+      ? pickIkiFallbackExpression(character, sourceText)
+      : pickFallbackExpression(
+          character.expressions,
+          sourceText,
+          character.expressionAliases,
+          character.heldBack ? new Set(character.heldBack) : undefined,
+        );
     if (!expression) continue;
 
     completed.push({
@@ -487,14 +640,19 @@ export function validateSpriteExpressionEntries<T extends SpriteExpressionEntry>
     }
 
     const requestedHandle = entry.expression.trim().toLowerCase();
+    const exactIkiCue = [...(character.ikiExpressionNames ?? []), ...(character.ikiMotionNames ?? [])].find(
+      (name) => name.toLowerCase() === requestedHandle,
+    );
     const expression = options.resolvedHandles
-      ? (character.expressions.find((handle) => handle.toLowerCase() === requestedHandle) ?? null)
-      : resolveExpression(
+      ? (exactIkiCue ?? character.expressions.find((handle) => handle.toLowerCase() === requestedHandle) ?? null)
+      : (exactIkiCue ??
+        resolveIkiEmotionAlias(character, entry.expression) ??
+        resolveExpression(
           entry.expression,
-          character.expressions,
+          withoutIkiMotions(character),
           character.expressionAliases,
           character.heldBack ? new Set(character.heldBack) : undefined,
-        );
+        ));
     if (!expression) {
       warnings.push({
         message: `Expression agent chose "${entry.expression}" for ${character.characterName} which doesn't exist — removing`,

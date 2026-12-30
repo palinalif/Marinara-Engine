@@ -1,3 +1,4 @@
+import { buildIkiCuePromptLines } from "../../routes/generate/expression-agent-utils.js";
 import { roomAgentAllowed } from "../multiplayer/generation-policy.js";
 import { resolvePersonaStatBars } from "./persona-stat-bars.js";
 import {
@@ -3506,6 +3507,8 @@ function buildAvailableSpritesBlock(context: AgentContext): string {
     characterName: string;
     expressions: string[];
     expressionChoices?: string[];
+    ikiExpressionNames?: string[];
+    ikiMotionNames?: string[];
   }>;
   const personaId = typeof context.memory._personaId === "string" ? context.memory._personaId : "";
   const parts: string[] = [`<available_sprites>`];
@@ -3513,6 +3516,7 @@ function buildAvailableSpritesBlock(context: AgentContext): string {
     const choices = char.expressionChoices?.length ? char.expressionChoices : char.expressions;
     const label = char.characterId === personaId ? " [active user persona]" : "";
     parts.push(`${char.characterName} (${char.characterId})${label}: ${choices.join(", ")}`);
+    parts.push(...buildIkiCuePromptLines(char));
   }
   parts.push(`</available_sprites>`);
   return parts.join("\n");

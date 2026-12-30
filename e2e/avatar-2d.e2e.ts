@@ -225,6 +225,7 @@ const PNGTUBER_RENDERER = "/src/features/avatars/renderers/pngtuber/pngtuber-ren
 const PNGTUBER_LAYERS = "/src/features/avatars/renderers/pngtuber/pngtuber-layers.ts";
 const STAGE_LOGIC = "/src/features/avatars/stage/avatar-stage-logic.ts";
 const MESH_RENDERER = "/src/features/avatars/renderers/mesh-avatar/mesh-avatar-renderer.ts";
+const IKI_RENDERER = "/src/features/avatars/renderers/iki/iki-renderer.ts";
 
 /** Until avatars are mounted in the app, Vite first meets mesh-avatar when a test imports the renderer:
  *  it optimizes the library and reloads the page once. Import the module first and wait out that reload. */
@@ -385,6 +386,54 @@ test("mesh avatars load under the server's CSP and reuse their pictures when mou
     await expect.poll(painted).toBe(true);
   }
   expect(await meshPictures(), "later mounts reuse the pictures").toBe(firstMount);
+  expect(await page.evaluate(() => window.__meshProbe!.violations)).toEqual([]);
+});
+
+test("Iki avatars draw embedded images under the server's CSP without network-fetching data URLs", async ({ page }) => {
+  await probeMeshAvatars(page);
+  const ownerId = "e2e-iki-csp";
+  const file = "iki/model-0123456789ab.iki";
+  const picture = await paintPng(4, 4, solid(...GREEN));
+  await page.route(`**/api/avatar-models/character/${ownerId}/files/${file}`, (route) =>
+    route.fulfill({
+      json: {
+        version: 1,
+        name: "CSP fixture",
+        canvas: { width: 100, height: 200 },
+        parameters: [],
+        parts: [
+          {
+            id: "card",
+            order: 0,
+            width: 100,
+            height: 200,
+            texture: { index: 0, uv: { x: 0, y: 0, width: 1, height: 1 } },
+            transform: { x: 0, y: 0 },
+            bindings: [],
+            color: [1, 1, 1, 1],
+          },
+        ],
+        textures: [{ source: `data:image/png;base64,${Buffer.from(picture).toString("base64")}` }],
+      },
+    }),
+  );
+  // No available sprite fallback: visible green pixels prove the model's own texture loaded.
+  await routeSprites(page, ownerId, {});
+  await serveWithServerCsp(page);
+  await openApp(page);
+  await loadModule(page, IKI_RENDERER);
+  const webgl = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("webgl2");
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    window.__meshProbe!.glCanvases.delete(canvas);
+    return !!context;
+  });
+  test.skip(!webgl, NO_WEBGL2);
+  await mountRenderers(page, IKI_RENDERER, ownerId, {
+    iki: { file, expressionMap: {}, expressionNames: [], motionNames: [] },
+  });
+  await expect.poll(async () => near((await step(page, quiet, 33))[0]?.centre, GREEN)).toBe(true);
   expect(await page.evaluate(() => window.__meshProbe!.violations)).toEqual([]);
 });
 

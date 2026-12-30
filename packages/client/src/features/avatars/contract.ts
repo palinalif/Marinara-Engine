@@ -193,8 +193,12 @@ export const AVATAR_KIND_SETUP_PANELS: Readonly<
   "glb-fbx": lazy(() => import("./renderers/glb-fbx/GlbFbxSetupPanel").then((m) => ({ default: m.GlbFbxSetupPanel }))),
 };
 
-/** One-click generation from a sprite (2D agent page only). */
-export const AVATAR_GENERATION_PANEL: LazyExoticComponent<ComponentType<AvatarKindSetupPanelProps>> = lazy(() =>
+/** One-click generation from a sprite for the selected generatable 2D kind. */
+export interface AvatarGenerationPanelProps extends AvatarKindSetupPanelProps {
+  kind: "pngtuber" | "mesh-avatar";
+}
+
+export const AVATAR_GENERATION_PANEL: LazyExoticComponent<ComponentType<AvatarGenerationPanelProps>> = lazy(() =>
   import("./generation/AvatarGenerationPanel").then((m) => ({ default: m.AvatarGenerationPanel })),
 );
 
