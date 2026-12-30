@@ -195,6 +195,7 @@ overrides:
   ws: 8.23.0
 
 patchedDependencies:
+  '@ikijs/engine@0.17.2': 6dc2812a3ec5aebebd5bd8f0de24bb08edac3b84134ec28dd0bc7cde93b97770
   mesh-avatar@0.2.1: 40f970c96453f82ecc6bd0c4c6164336b1648edae159b318e6e9baebb55ccf42
   onnxruntime-node@1.30.0: 14ed7e6afb8fd6dd382042cd3bda0597d7de7a21c2a92dc5715b535ee218cd68
   thread-stream@4.2.0: cea0735510beca9b1e062087ceb84508e2412d4ec9a4f91626659504edd02475
@@ -236,7 +237,7 @@ importers:
         version: 5.3.0
       '@ikijs/engine':
         specifier: 0.17.2
-        version: 0.17.2
+        version: 0.17.2(patch_hash=6dc2812a3ec5aebebd5bd8f0de24bb08edac3b84134ec28dd0bc7cde93b97770)
       '@ikijs/format':
         specifier: 0.18.0
         version: 0.18.0
@@ -4260,7 +4261,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@ikijs/engine@0.17.2':
+  '@ikijs/engine@0.17.2(patch_hash=6dc2812a3ec5aebebd5bd8f0de24bb08edac3b84134ec28dd0bc7cde93b97770)':
     dependencies:
       '@ikijs/format': 0.18.0
 

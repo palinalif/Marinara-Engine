@@ -16,6 +16,8 @@ trustPolicy: off
 blockExoticSubdeps: true
 
 patchedDependencies:
+  # Decode embedded Iki image bytes locally (production CSP intentionally blocks data: fetches).
+  "@ikijs/engine@0.17.2": patches/@ikijs__engine@0.17.2.patch
   # Let an explicit speech-clock opening override held vowels; voice and idle without it stay native.
   # The painted mouth opens across the whole lip line (rig halfLen), not its middle half, for every vowel.
   mesh-avatar@0.2.1: patches/mesh-avatar@0.2.1.patch

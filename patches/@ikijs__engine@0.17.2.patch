@@ -1,0 +1,38 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1599,7 +1599,14 @@
+     );
+     return null;
+   }
+-  const blob = await (await fetch(source)).blob();
++  // The host accepts only embedded PNG/JPEG/WebP textures. Decode locally so
++  // the application's connect-src policy never needs to permit data: fetches.
++  const embedded = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/u.exec(source);
++  if (!embedded) throw new Error("Iki: unsupported embedded image texture");
++  const decoded = atob(embedded[2]);
++  const bytes = new Uint8Array(decoded.length);
++  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
++  const blob = new Blob([bytes], { type: embedded[1] });
+   return createImageBitmap(blob, {
+     imageOrientation: "none",
+     premultiplyAlpha: "premultiply"
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1562,7 +1562,14 @@
+     );
+     return null;
+   }
+-  const blob = await (await fetch(source)).blob();
++  // The host accepts only embedded PNG/JPEG/WebP textures. Decode locally so
++  // the application's connect-src policy never needs to permit data: fetches.
++  const embedded = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/u.exec(source);
++  if (!embedded) throw new Error("Iki: unsupported embedded image texture");
++  const decoded = atob(embedded[2]);
++  const bytes = new Uint8Array(decoded.length);
++  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
++  const blob = new Blob([bytes], { type: embedded[1] });
+   return createImageBitmap(blob, {
+     imageOrientation: "none",
+     premultiplyAlpha: "premultiply"
