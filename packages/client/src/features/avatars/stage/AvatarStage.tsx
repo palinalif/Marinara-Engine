@@ -64,7 +64,13 @@ import {
 import { useAvatarRenderer } from "./use-avatar-renderer";
 
 /** Where avatars stand, matching the chat's saved sprite layout. */
+export type CallAvatarStatus = "loading" | "ready" | "unavailable";
+
 export interface AvatarStageLayout {
+  /** Fills the character's call tile instead of applying roleplay stage placement. */
+  callTile?: boolean;
+  callListening?: boolean;
+  onCallTileStatusChange?: (status: CallAvatarStatus) => void;
   vnExpressionPicks?: readonly AvatarExpressionPick[];
   side?: SpriteSide | "center";
   placements?: Record<string, SpritePlacement>;
@@ -151,6 +157,9 @@ export function AvatarStage({
   wardrobeSpriteLinks,
   wardrobeLoadingIds,
   vnExpressionPicks,
+  callTile = false,
+  callListening = false,
+  onCallTileStatusChange,
 }: AvatarStageProps & AvatarStageLayout) {
   const { t } = useTranslation();
   const phone = useMatchMedia(AVATAR_PHONE_QUERY);
@@ -243,10 +252,14 @@ export function AvatarStage({
     );
     director?.setVnExpressionPicks((vnExpressionPicks ?? []).filter((pick) => ikiOwners.has(pick.ownerId)));
   }, [director, shown, vnExpressionPicks]);
+  useEffect(() => {
+    if (mode === "call") director?.setUserTyping(callListening);
+  }, [director, mode, callListening]);
   // Read the way ChatArea decides to auto-play a Roleplay reply: the avatar then waits for the voice.
   const { data: ttsConfig } = useTTSConfig();
   const voiceAutoplay =
-    !!ttsConfig?.enabled && (mode === "roleplay" ? !!ttsConfig.autoplayRP : !!ttsConfig.autoplayGame);
+    !!ttsConfig?.enabled &&
+    (mode === "roleplay" ? !!ttsConfig.autoplayRP : mode === "game" ? !!ttsConfig.autoplayGame : false);
   useEffect(() => {
     director?.setVoiceAutoplay(voiceAutoplay);
   }, [director, voiceAutoplay]);
@@ -344,6 +357,9 @@ export function AvatarStage({
             releaseLabel={t("ui.chat.charactersprite.releaseToSave")}
             moveHelp={t("avatars.stage.moveHelp")}
             onSlot={setSlot}
+            callTile={callTile}
+            onCallTileStatusChange={onCallTileStatusChange}
+            configLookupFailed={configQueries[position]?.isError === true}
             onPlacementChange={onPlacementChange}
           />
         );
@@ -382,6 +398,9 @@ function AvatarSlot({
   releaseLabel,
   moveHelp,
   onSlot,
+  callTile,
+  onCallTileStatusChange,
+  configLookupFailed,
   onPlacementChange,
 }: {
   avatar: StageAvatar;
@@ -405,6 +424,9 @@ function AvatarSlot({
   releaseLabel: string;
   moveHelp: string;
   onSlot: (ownerId: string, slot: StageSlot | null) => void;
+  callTile: boolean;
+  onCallTileStatusChange?: (status: CallAvatarStatus) => void;
+  configLookupFailed: boolean;
   onPlacementChange?: (placementKey: string, placement: SpritePlacement) => void;
 }) {
   const { owner } = avatar.participant;
@@ -421,7 +443,7 @@ function AvatarSlot({
   }, [config, owner, sprites]);
   const imagesKey = sprites ? sprites.map((sprite) => sprite.url).join("|") : "";
   const kind: AvatarKind | null = config ? avatar.kind : null;
-  const { renderer } = useAvatarRenderer({
+  const { renderer, status } = useAvatarRenderer({
     canvas,
     owner,
     config,
@@ -431,6 +453,11 @@ function AvatarSlot({
     reducedMotion: reducedMotion || config?.features.idleMotion === false,
     phone,
   });
+  useEffect(() => {
+    if (!callTile || !onCallTileStatusChange) return;
+    const unavailable = configLookupFailed || (savedConfig !== undefined && !config) || status === "error";
+    onCallTileStatusChange(unavailable ? "unavailable" : status === "ready" ? "ready" : "loading");
+  }, [callTile, onCallTileStatusChange, configLookupFailed, savedConfig, config, status]);
   const features = config?.features;
   // Before the slot joins the stage's loop, so the first frame is already framed.
   useEffect(() => {
@@ -457,14 +484,16 @@ function AvatarSlot({
 
   const style = useMemo<CSSProperties>(
     () =>
-      ({
-        left: `${current.x}%`,
-        top: `${current.y}%`,
-        zIndex: dragging ? 40 : 10 + avatar.index,
-        touchAction: editing ? "none" : "auto",
-        "--avatar-scale": Math.max(SPRITE_DISPLAY_SCALE_MIN, Math.min(SPRITE_DISPLAY_SCALE_MAX, scale)),
-      }) as CSSProperties,
-    [avatar.index, current.x, current.y, dragging, editing, scale],
+      callTile
+        ? { inset: 0 }
+        : ({
+            left: `${current.x}%`,
+            top: `${current.y}%`,
+            zIndex: dragging ? 40 : 10 + avatar.index,
+            touchAction: editing ? "none" : "auto",
+            "--avatar-scale": Math.max(SPRITE_DISPLAY_SCALE_MIN, Math.min(SPRITE_DISPLAY_SCALE_MAX, scale)),
+          } as CSSProperties),
+    [avatar.index, current.x, current.y, dragging, editing, scale, callTile],
   );
 
   return (
@@ -472,7 +501,7 @@ function AvatarSlot({
       data-avatar-owner={owner.ownerId}
       data-avatar-kind={avatar.kind}
       data-game-skip-bg-nav={editing ? "true" : undefined}
-      className={`absolute -translate-x-1/2 -translate-y-full select-none ${editing ? "pointer-events-auto cursor-grab active:cursor-grabbing" : "pointer-events-none"}`}
+      className={`absolute ${callTile ? "" : "-translate-x-1/2 -translate-y-full"} select-none ${editing ? "pointer-events-auto cursor-grab active:cursor-grabbing" : "pointer-events-none"}`}
       style={style}
       onPointerDown={onPointerDown}
     >
@@ -503,7 +532,11 @@ function AvatarSlot({
           event.stopPropagation();
           nudgePlacement(delta);
         }}
-        className={`${avatarSizeClass(count)} block aspect-[3/4] ${editing ? "outline-dashed outline-1 outline-[var(--marinara-chat-chrome-button-border)]" : ""}`}
+        className={
+          callTile
+            ? "block h-full w-full"
+            : `${avatarSizeClass(count)} block aspect-[3/4] ${editing ? "outline-dashed outline-1 outline-[var(--marinara-chat-chrome-button-border)]" : ""}`
+        }
       />
     </div>
   );

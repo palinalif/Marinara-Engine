@@ -368,6 +368,34 @@ try {
     assert.ok(fetchedTexts.length >= 5);
   }
 
+  // A live call's audio may use a character and chat also seen by other surfaces. Only the call's tile follows it.
+  {
+    useChatStore.setState({ activeChatId: "chat-call" });
+    const sceneEvents: Array<[string, AvatarAudioLevelSource | null]> = [];
+    const callEvents: Array<[string, AvatarAudioLevelSource | null]> = [];
+    const stopScene = subscribeAvatarAudio((owner, source) => sceneEvents.push([owner, source]));
+    const stopCall = subscribeAvatarAudio((owner, source) => callEvents.push([owner, source]), "call");
+    void ttsService.speakSequence([{ text: "dottore", characterId: "dottore-id" }], "call-1", {
+      chatId: "chat-call",
+      playbackScope: "call",
+    });
+    await until(() => callEvents.length === 1, "call voice starts");
+    assert.deepEqual(sceneEvents, [], "call voice does not animate a normal chat scene");
+    const callSource = callEvents[0]![1]!;
+    const element = ttsService.getPlayback()!.element as unknown as FakeAudio;
+    element.currentTime = 0.3;
+    await until(() => callSource.level() > 0, "call avatar opens mouth");
+    ttsService.stop();
+    assert.deepEqual(callEvents.at(-1), ["dottore-id", null], "ending call speech clears the source");
+    assert.equal(callSource.level(), 0);
+    void ttsService.speak("dottore", "ordinary-1", { chatId: "chat-call", characterId: "dottore-id" });
+    await until(() => sceneEvents.length === 1, "ordinary speech starts");
+    assert.equal(callEvents.length, 2, "ordinary speech does not animate a call tile");
+    ttsService.stop();
+    stopScene();
+    stopCall();
+  }
+
   {
     useChatStore.setState({ activeChatId: "game-a" });
     const events: Array<[string, AvatarAudioLevelSource | null]> = [];

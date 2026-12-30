@@ -89,7 +89,7 @@ export async function loadAvatarRenderer(kind: AvatarKind): Promise<AvatarRender
 
 // Director and audio
 
-export type AvatarDirectorMode = Extract<ChatMode, "roleplay" | "game">;
+export type AvatarDirectorMode = Extract<ChatMode, "roleplay" | "game"> | "call";
 
 export interface AvatarParticipant {
   owner: AvatarOwnerRef;
@@ -128,6 +128,8 @@ export interface AvatarGameLine {
 /** Live loudness of a voice that is playing for one owner (text-to-speech). */
 export interface AvatarAudioLevelSource {
   readonly ownerId: string;
+  /** Live calls and ordinary scene playback are separate feeds. */
+  readonly scope?: "scene" | "call";
   /** 0..1 loudness now; 0 when silent. */
   level(): number;
   /** Mouth shape guessed from the audio, when the source can tell. */

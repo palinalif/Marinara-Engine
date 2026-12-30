@@ -15,7 +15,8 @@ import { decodeVoiceEnvelope, voiceLevelAt, voiceVisemeAt, type VoiceEnvelope } 
 import { createSpeechClock, SPEECH_CLOCK } from "../director/speech-clock";
 import { cleanTTSInputText } from "../../../lib/tts-dialogue";
 
-const listeners = new Set<AvatarAudioListener>();
+type Scope = "scene" | "call";
+const listeners = new Map<AvatarAudioListener, Scope>();
 /** Loudness tracks by clip: "pending" while decoding, null when the clip cannot be decoded. */
 const envelopes = new WeakMap<Blob, VoiceEnvelope | null | "pending">();
 let published: AvatarAudioLevelSource | null = null;
@@ -69,7 +70,7 @@ function speakingCharacter(playback: TTSPlayback | null): string | null {
   return playback.chatId === useChatStore.getState().activeChatId ? playback.characterId : null;
 }
 
-function createSource(ownerId: string): AvatarAudioLevelSource {
+function createSource(ownerId: string, scope: Scope): AvatarAudioLevelSource {
   let fallbackBlob: Blob | null = null;
   let fallbackAt = -1;
   let fallbackClock = createSpeechClock();
@@ -87,12 +88,19 @@ function createSource(ownerId: string): AvatarAudioLevelSource {
   /** Pending clips already play: their text bridges the short wait for a decoded envelope. */
   const current = () => {
     const playback = currentPlayback();
-    if (published !== source || !playback || speakingCharacter(playback) !== ownerId) return null;
+    if (
+      published !== source ||
+      !playback ||
+      speakingCharacter(playback) !== ownerId ||
+      (playback.playbackScope ?? "scene") !== scope
+    )
+      return null;
     const envelope = envelopeFor(playback.blob);
     return envelope ? { ...playback, envelope } : null;
   };
   const source: AvatarAudioLevelSource = {
     ownerId,
+    scope,
     level: () => {
       const clip = current();
       return clip
@@ -144,20 +152,21 @@ function sync(): void {
   const playback = currentPlayback();
   const ownerId = speakingCharacter(playback);
   if (ownerId && playback) envelopeFor(playback.blob);
-  if (ownerId === (published?.ownerId ?? null)) return;
+  const scope = playback?.playbackScope ?? "scene";
+  if (ownerId === (published?.ownerId ?? null) && (!ownerId || scope === published?.scope)) return;
   const previous = published;
-  published = ownerId ? createSource(ownerId) : null;
-  for (const listener of [...listeners]) {
-    if (previous) notify(listener, previous.ownerId, null);
-    if (published) notify(listener, published.ownerId, published);
+  published = ownerId ? createSource(ownerId, scope) : null;
+  for (const [listener, listenScope] of [...listeners]) {
+    if (previous && previous.scope === listenScope) notify(listener, previous.ownerId, null);
+    if (published && published.scope === listenScope) notify(listener, published.ownerId, published);
   }
 }
 
 /** Calls `listener` with a source when a character's voice starts and with null when it ends. */
-export function subscribeAvatarAudio(listener: AvatarAudioListener): () => void {
-  listeners.add(listener);
+export function subscribeAvatarAudio(listener: AvatarAudioListener, scope: Scope = "scene"): () => void {
+  listeners.set(listener, scope);
   if (stopWatching) {
-    if (published) notify(listener, published.ownerId, published);
+    if (published?.scope === scope) notify(listener, published.ownerId, published);
   } else {
     const stopTTS = ttsService.subscribe(sync);
     const stopBlobs = ttsService.subscribeBlobReady(prepareAvatarAudioBlob);

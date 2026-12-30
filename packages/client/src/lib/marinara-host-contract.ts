@@ -152,6 +152,14 @@ export const MARINARA_HOST_ENGINE_STORAGE_KEYS = [
 /** Engine-owned IndexedDB database. Packages never open it. */
 export const MARINARA_HOST_ENGINE_INDEXED_DB = "marinara-tts-audio-cache" as const;
 
+export type MarinaraHostCallAvatarTileProps = {
+  chatId: string;
+  characterId: string;
+  name: string;
+  listening?: boolean;
+  onStatusChange: (status: "loading" | "ready" | "unavailable") => void;
+};
+
 export interface MarinaraHostV1 {
   readonly version: 1;
   /** The Engine's supportedCapabilityApi, e.g. { major: 1, minor: 341 }. */
@@ -187,6 +195,8 @@ export interface MarinaraHostV1 {
   /** The one QueryClient the Engine renders with. */
   readonly queryClient: QueryClient;
   readonly components: {
+    /** Capability API 1.880. A configured character avatar filling an opt-in live call tile. */
+    readonly CallAvatarTile: FC<MarinaraHostCallAvatarTileProps>;
     readonly Modal: typeof import("../components/ui/Modal").Modal;
     /** Capability API 1.830. The shared switch. */
     readonly Switch: typeof import("../components/ui/Switch").Switch;

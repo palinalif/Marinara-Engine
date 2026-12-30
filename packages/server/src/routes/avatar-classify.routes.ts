@@ -39,8 +39,19 @@ export async function avatarClassifyRoutes(app: FastifyInstance, options: Avatar
     options.avatarAgentOnInChat ??
     (async (chatId: string) => {
       const chat = await createChatsStorage(app.db).getById(chatId);
-      if (!chat || chat.mode !== "roleplay") return false;
+      if (!chat || (chat.mode !== "roleplay" && chat.mode !== "conversation")) return false;
       const metadata = parseAgentSettingsRecord(chat.metadata);
+      if (chat.mode === "conversation") {
+        if (metadata.conversationCallsEnabled !== true || metadata.conversationCallAnimatedAvatars !== true)
+          return false;
+        const installed = await capabilityPackageManager.installed();
+        return (
+          installed.some((item) => item.id === "conversation-calls" && isInstalledCapabilityReady(item)) &&
+          installed.some(
+            (item) => (AVATAR_AGENT_IDS as readonly string[]).includes(item.id) && isInstalledCapabilityReady(item),
+          )
+        );
+      }
       if (metadata.enableAgents !== true && metadata.enableAgents !== "true") return false;
       const active = Array.isArray(metadata.activeAgentIds) ? (metadata.activeAgentIds as unknown[]) : [];
       const turnedOn = AVATAR_AGENT_IDS.filter((id) => active.includes(id));

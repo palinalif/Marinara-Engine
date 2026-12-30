@@ -1843,7 +1843,8 @@ const capabilityPackageManifestBaseSchema = z
 //        encounter budget may name the share of it a fight should be worth at least (`combat.threat.budget.floor`),
 //        to which invented opponents are raised a tier at a time. An older Engine refuses each, so a ruleset that
 //        uses one declares 1.879. No permission.
-export const supportedCapabilityApi = Object.freeze({ major: 1, minor: 879 } as const);
+// 1.880: host CallAvatarTile, and playbackScope on TTS for isolated live call lip sync.
+export const supportedCapabilityApi = Object.freeze({ major: 1, minor: 880 } as const);
 
 const capabilityApiVersionSchema = z
   .object({

@@ -20,6 +20,7 @@ import * as zustand from "zustand";
 import * as zustandMiddleware from "zustand/middleware";
 import { supportedCapabilityApi } from "@marinara-engine/shared";
 import { Modal } from "../components/ui/Modal";
+import { CallAvatarTile } from "../features/avatars/stage/CallAvatarTile";
 import { Switch } from "../components/ui/Switch";
 import { Checkbox } from "../components/ui/Checkbox";
 import { Spinner } from "../components/ui/Spinner";
@@ -144,6 +145,7 @@ function defineMarinaraHost(): MarinaraHostV1 {
     modules,
     queryClient,
     components: Object.freeze({
+      CallAvatarTile,
       Modal,
       Switch,
       Checkbox,

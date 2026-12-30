@@ -22,6 +22,8 @@ export interface TTSSpeakOptions {
   characterId?: string;
   /** The chat this reading belongs to. Only that chat's avatars follow the voice. */
   chatId?: string;
+  /** Isolate live call speech from the regular chat scene. */
+  playbackScope?: "call";
   tone?: string;
   voice?: string;
   /** Explicit audio connection to synthesize with. Empty string forces the legacy TTS settings blob. */
@@ -57,7 +59,7 @@ export interface TTSSpeakRequest {
 
 export interface TTSSpeakSequenceOptions extends Pick<
   TTSSpeakOptions,
-  "signal" | "throwOnError" | "volume" | "muted" | "chatId" | "audioConnectionId"
+  "signal" | "throwOnError" | "volume" | "muted" | "chatId" | "audioConnectionId" | "playbackScope"
 > {
   /** An active call may start a line while its tab is hidden. Browser policy still applies. */
   allowBackgroundPlayback?: boolean;
@@ -118,6 +120,7 @@ export interface TTSPlayback {
   readonly blob: Blob;
   /** The chat the reading was requested in (TTSSpeakOptions.chatId), not the chat open when the clip plays. */
   readonly chatId: string | null;
+  readonly playbackScope?: "call";
   readonly characterId: string | null;
   /** The text this clip reads, so an avatar's moods can follow the voice sentence by sentence. */
   readonly text: string;
@@ -591,6 +594,7 @@ class TTSService {
       element: audio,
       blob,
       chatId: options.chatId ?? null,
+      playbackScope: options.playbackScope,
       characterId: options.characterId ?? null,
       text,
     };
@@ -730,6 +734,7 @@ class TTSService {
         element: audio,
         blob,
         chatId: options.chatId ?? null,
+        playbackScope: options.playbackScope,
         characterId: request.characterId ?? null,
         text: request.text,
       };

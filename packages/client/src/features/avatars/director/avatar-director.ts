@@ -274,7 +274,7 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
   let inFlight: AbortController | null = null;
   let lastSentAt = -Infinity;
   // Getting the server's local model ready: asked at once, then again while it answers with keywords.
-  let modelUnsupported = mode !== "roleplay";
+  let modelUnsupported = mode === "game";
   let lastPrepareAt = -Infinity;
   const askForModel = () => {
     if (modelUnsupported || disposed || Date.now() - lastPrepareAt < T.prepareModelIntervalMs) return;
@@ -742,7 +742,7 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
         voiceNewsAt = now;
       }
       // Game faces come from the Game Master's lines only.
-      const heard = mode === "roleplay" ? owner.audio.line?.() : null;
+      const heard = mode !== "game" ? owner.audio.line?.() : null;
       if (heard) followVoice(owner, heard);
     }
     if (voice === "waiting") checkVoice();
@@ -763,7 +763,7 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
         owner.label = null;
         setFeeling(owner, owner.pendingFeeling);
       }
-      if (mode !== "roleplay" || generating || replay || owner.settled || owner.speaking) continue;
+      if (mode === "game" || generating || replay || owner.settled || owner.speaking) continue;
       // While a reading is coming, a face holds until its voice has played, then relaxes after the voice.
       if (voice === "waiting" && !owner.voicePlayed) continue;
       if (owner.emotion === "neutral" && !owner.feeling) continue;
@@ -989,8 +989,10 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
     }
     director.setUserTyping(active && state.hasCurrentInput);
   };
-  readChatStore(useChatStore.getState());
-  unsubscribers.push(useChatStore.subscribe(readChatStore));
+  if (mode !== "call") {
+    readChatStore(useChatStore.getState());
+    unsubscribers.push(useChatStore.subscribe(readChatStore));
+  }
 
   // The Expression Engine's post-reply pick (only stored for the chat on screen). In Roleplay the composer is free
   // while post-processing runs, so a pick can land after the next message was sent: it counts for the latest
@@ -998,28 +1000,29 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
   const ownsPick = (messageId: string | null | undefined) =>
     messageId ? replyMessageIds.has(messageId) || (!generating && replyMessageIds.size === 0) : !generating;
   const seenResults = new Map(useAgentStore.getState().lastResults);
-  unsubscribers.push(
-    useAgentStore.subscribe((state) => {
-      for (const [key, result] of state.lastResults) {
-        if (seenResults.get(key) === result) continue;
-        seenResults.set(key, result);
-        if (!result.success || result.type !== "sprite_change") continue;
-        if (useChatStore.getState().activeChatId !== chatId) continue;
-        if (mode === "roleplay" && !ownsPick(result.messageId)) continue;
-        const expressions = (result.data as { expressions?: unknown } | null)?.expressions;
-        if (!Array.isArray(expressions)) continue;
-        director.pushExpressionPicks(
-          expressions.flatMap((entry: { characterId?: unknown; expression?: unknown } | null) =>
-            typeof entry?.characterId === "string" && typeof entry.expression === "string"
-              ? [{ ownerId: entry.characterId, expression: entry.expression }]
-              : [],
-          ),
-        );
-      }
-    }),
-  );
+  if (mode !== "call")
+    unsubscribers.push(
+      useAgentStore.subscribe((state) => {
+        for (const [key, result] of state.lastResults) {
+          if (seenResults.get(key) === result) continue;
+          seenResults.set(key, result);
+          if (!result.success || result.type !== "sprite_change") continue;
+          if (useChatStore.getState().activeChatId !== chatId) continue;
+          if (mode === "roleplay" && !ownsPick(result.messageId)) continue;
+          const expressions = (result.data as { expressions?: unknown } | null)?.expressions;
+          if (!Array.isArray(expressions)) continue;
+          director.pushExpressionPicks(
+            expressions.flatMap((entry: { characterId?: unknown; expression?: unknown } | null) =>
+              typeof entry?.characterId === "string" && typeof entry.expression === "string"
+                ? [{ ownerId: entry.characterId, expression: entry.expression }]
+                : [],
+            ),
+          );
+        }
+      }),
+    );
 
-  if (typeof window !== "undefined") {
+  if (mode !== "call" && typeof window !== "undefined") {
     const onMessageReady = (event: Event) => {
       const detail = (event as CustomEvent<TTSAutoplayMessageReadyDetail>).detail;
       if (
@@ -1069,7 +1072,12 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
     unsubscribers.push(() => window.removeEventListener(TTS_AUTOPLAY_VOICE_EVENT, onVoice));
   }
 
-  unsubscribers.push(subscribeAvatarAudio((ownerId, source) => director.setAudioSource(ownerId, source)));
+  unsubscribers.push(
+    subscribeAvatarAudio(
+      (ownerId, source) => director.setAudioSource(ownerId, source),
+      mode === "call" ? "call" : "scene",
+    ),
+  );
 
   // An avatar agent is on in this Roleplay chat: the server downloads (once) and loads its local model now.
   askForModel();

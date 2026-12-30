@@ -307,6 +307,49 @@ assert.equal(vnDirector.frame("alice", 0).label, "Pouting");
 vnDirector.setVnExpressionPicks([]);
 assert.equal(vnDirector.frame("alice", 1).label, "happy");
 vnDirector.dispose();
+// Call tiles have no ordinary-chat text speech clock, and only their actual voice drives the mouth.
+{
+  const call = director.createAvatarDirector(
+    { chatId: "call-fixture", mode: "call", reducedMotion: false },
+    {
+      classify: async (request) => ({
+        results: request.texts.map(answer),
+        tier: "local-model" as const,
+        model: "stub",
+        latencyMs: 1,
+      }),
+      prepareModel: async () => ({ unsupported: null }),
+    },
+  );
+  call.setParticipants([{ owner: { ownerType: "character", ownerId: "alice" }, name: "Alice" }]);
+  call.pushStreamText({
+    chatId: "call-fixture",
+    messageId: "unrelated",
+    speakerOwnerId: "alice",
+    text: '"Normal chat."',
+    done: true,
+  });
+  assert.equal(call.frame("alice", 10_000).mouthOpen, 0);
+  call.setUserTyping(true);
+  assert.equal(call.frame("alice", 10_016).state, "listening");
+  call.setAudioSource("alice", {
+    ownerId: "alice",
+    scope: "call",
+    level: () => 0.9,
+    viseme: () => "aa",
+    isPlaying: () => true,
+  });
+  let frame = call.frame("alice", 10_032);
+  for (let at = 10_048; at <= 10_320; at += 16) frame = call.frame("alice", at);
+  assert.equal(frame.state, "talking");
+  assert(frame.mouthOpen > 0.5);
+  call.setAudioSource("alice", null);
+  frame = call.frame("alice", 10_352);
+  assert.equal(frame.mouthOpen, 0);
+  call.setUserTyping(false);
+  assert.equal(call.frame("alice", 10_368).state, "idle");
+  call.dispose();
+}
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 let frames: Record<string, AvatarFrameInput> = {};
 const step = async (ms: number, onFrame?: () => void) => {
