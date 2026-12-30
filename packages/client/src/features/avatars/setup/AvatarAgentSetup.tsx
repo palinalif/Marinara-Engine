@@ -36,6 +36,7 @@ import { Spinner } from "../../../components/ui/Spinner";
 
 const KIND_LABEL_KEYS: Record<AvatarKind, { name: string; help: string }> = {
   pngtuber: { name: "avatars.setup.kind.pngtuber", help: "avatars.setup.kind.pngtuberHelp" },
+  iki: { name: "avatars.setup.kind.iki", help: "avatars.setup.kind.ikiHelp" },
   "mesh-avatar": { name: "avatars.setup.kind.meshAvatar", help: "avatars.setup.kind.meshAvatarHelp" },
   vrm: { name: "avatars.setup.kind.vrm", help: "avatars.setup.kind.vrmHelp" },
   mmd: { name: "avatars.setup.kind.mmd", help: "avatars.setup.kind.mmdHelp" },

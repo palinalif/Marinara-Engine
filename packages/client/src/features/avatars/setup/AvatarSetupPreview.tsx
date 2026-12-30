@@ -55,12 +55,20 @@ export function AvatarSetupPreview({
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [face, setFace] = useState<AvatarEmotion | AvatarExtraFeeling>("neutral");
   const [talking, setTalking] = useState(false);
+  const [namedExpression, setNamedExpression] = useState("");
+  const [selectedMotion, setSelectedMotion] = useState("");
+  const [motionCommand, setMotionCommand] = useState<{ name: string; sequence: number } | undefined>();
 
   // The owner's avatar of this kind, or the example PNGTuber until one is set up.
   const ownAvatar = Boolean(owner && config?.kinds[kind]);
   const demo = !ownAvatar && kind === "pngtuber";
   const previewOwner = ownAvatar && owner ? owner : DEMO_AVATAR_OWNER;
   const previewConfig = ownAvatar ? config : demo ? DEMO_AVATAR_CONFIG : null;
+  const iki = kind === "iki" ? previewConfig?.kinds.iki : undefined;
+  const expressionNames = iki?.expressionNames ?? [];
+  const motionNames = iki?.motionNames ?? [];
+  const motionName = motionNames.includes(selectedMotion) ? selectedMotion : (motionNames[0] ?? "");
+  const label = expressionNames.includes(namedExpression) ? namedExpression : null;
   const needsSprites = ownAvatar && !isAvatar3dKind(kind);
   // A talking head's extra feelings that have a face of their own.
   const pngtuber = kind === "pngtuber" ? previewConfig?.kinds.pngtuber : undefined;
@@ -115,11 +123,15 @@ export function AvatarSetupPreview({
             state: "talking",
           }
         : { emotion: faceEmotion, feeling: faceFeeling, emotionWeight: 1, viseme: null, mouthOpen: 0, state: "idle" };
+      if (kind === "iki") {
+        frame.label = label;
+        frame.motion = motionCommand;
+      }
       renderer.update(applyAvatarFeatures(frame, features, reducedMotion), dtMs);
     };
     frameRequest = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameRequest);
-  }, [faceEmotion, faceFeeling, features, paused, phone, reducedMotion, renderer, talking]);
+  }, [faceEmotion, faceFeeling, features, paused, phone, reducedMotion, renderer, talking, kind, label, motionCommand]);
 
   return (
     <div ref={boxRef} className="flex flex-col items-center gap-2">
@@ -141,12 +153,46 @@ export function AvatarSetupPreview({
       {demo ? (
         <p className="text-center text-[0.625rem] text-[var(--muted-foreground)]">{t("avatars.setup.preview.demo")}</p>
       ) : null}
+      {iki && expressionNames.length ? (
+        <Select
+          value={label ?? ""}
+          onChange={setNamedExpression}
+          label={t("avatars.iki.namedExpression")}
+          options={[
+            { value: "", label: t("avatars.setup.preview.face") },
+            ...expressionNames.map((name) => ({ value: name, label: name })),
+          ]}
+        />
+      ) : null}
+      {iki && motionNames.length ? (
+        <div className="flex w-full max-w-[13rem] flex-wrap items-center gap-2">
+          <Select
+            value={motionName}
+            onChange={setSelectedMotion}
+            label={t("avatars.iki.motion")}
+            options={motionNames.map((name) => ({ value: name, label: name }))}
+          />
+          <button
+            type="button"
+            disabled={!motionName}
+            className="mari-editor-action mari-editor-action--compact"
+            onClick={() =>
+              setMotionCommand((previous) => ({ name: motionName, sequence: (previous?.sequence ?? 0) + 1 }))
+            }
+          >
+            {t("avatars.iki.playMotion")}
+          </button>
+        </div>
+      ) : null}
       {previewConfig ? (
         <div className="flex w-full max-w-[13rem] items-center gap-2">
           {!demo ? (
             <Select
               value={faceFeeling ?? faceEmotion}
-              onChange={(next) => setFace(next as AvatarEmotion | AvatarExtraFeeling)}
+              onChange={(next) => {
+                setNamedExpression("");
+                setFace(next as AvatarEmotion | AvatarExtraFeeling);
+              }}
               label={t("avatars.setup.preview.face")}
               className="min-w-0 flex-1 rounded-xl bg-[var(--secondary)] px-2 py-1.5 text-xs ring-1 ring-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               options={[

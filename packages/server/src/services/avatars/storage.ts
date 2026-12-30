@@ -179,6 +179,7 @@ export function avatarKindFilePaths<K extends AvatarKind>(kind: K, data: AvatarK
       ),
     );
   }
+  if (kind === "iki") return [(data as AvatarKindDataMap["iki"]).file];
   if (kind === "mesh-avatar") return [(data as AvatarKindDataMap["mesh-avatar"]).file];
   if (kind === "mmd") {
     const mmd = data as AvatarKindDataMap["mmd"];

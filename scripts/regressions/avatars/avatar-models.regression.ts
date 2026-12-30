@@ -250,7 +250,7 @@ try {
   assert.equal(unknown.statusCode, 415);
   assert.match(
     unknown.json().error,
-    /^Choose a \.save, \.mavatar, \.vrm, \.vrma, \.pmx, \.vmd, \.zip, \.glb, \.fbx file\.$/u,
+    /^Choose a \.save, \.mavatar, \.iki, \.vrm, \.vrma, \.pmx, \.vmd, \.zip, \.glb, \.fbx file\.$/u,
   );
   const badKind = await app.inject({
     method: "POST",

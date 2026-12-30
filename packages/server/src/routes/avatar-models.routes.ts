@@ -62,7 +62,7 @@ const IMPORT_HEAD_BYTES = 64 * 1024;
 /** Model files keep their name when re-imported, so the browser revalidates instead of caching forever. */
 const MODEL_CACHE_CONTROL = "private, no-cache";
 const MODEL_MAGIC: Readonly<
-  Record<Exclude<AvatarKind, "pngtuber" | "mmd" | "glb-fbx">, { mimeType: string; magic: readonly Buffer[] }>
+  Record<Exclude<AvatarKind, "pngtuber" | "mmd" | "glb-fbx" | "iki">, { mimeType: string; magic: readonly Buffer[] }>
 > = {
   // A ZIP archive: a local file header, or the end record of an empty archive.
   "mesh-avatar": { mimeType: "application/zip", magic: [Buffer.from("PK\x03\x04"), Buffer.from("PK\x05\x06")] },
@@ -109,6 +109,10 @@ async function openModelFile(
     // An FBX names itself in its first 21 bytes.
     const head = Buffer.alloc(kind === "mmd" ? 4096 : kind === "glb-fbx" ? 32 : 4);
     const { bytesRead } = await handle.read(head, 0, head.length, 0);
+    if (kind === "iki") {
+      if (extname(filePath).toLowerCase() !== ".iki" || head[0] !== 0x7b) throw new Error("unexpected content");
+      return { mimeType: "application/json", handle, size: info.size, mtimeMs: info.mtimeMs };
+    }
     if (kind === "mmd") {
       const extension = extname(filePath).toLowerCase();
       const mimeType =

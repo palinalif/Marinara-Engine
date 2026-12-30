@@ -1,6 +1,7 @@
 // Avatar import: the format registry
 // The import route asks each importer in order whether it claims the file.
 import type { AvatarFormatImporter, AvatarKind } from "@marinara-engine/shared";
+import { ikiImporter } from "./iki.js";
 import { mavatarImporter } from "./mavatar.js";
 import { pngtuberImporter } from "./pngtuber.js";
 import { vrmImporter } from "./vrm.js";
@@ -11,6 +12,7 @@ import { glbFbxImporter } from "./glb-fbx.js";
 export const AVATAR_FORMAT_IMPORTERS: readonly AvatarFormatImporter[] = [
   pngtuberImporter,
   mavatarImporter,
+  ikiImporter,
   vrmImporter,
   mmdImporter,
   glbFbxImporter,

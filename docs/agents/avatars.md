@@ -1,6 +1,6 @@
 # 2D and 3D Avatars
 
-Two downloadable agents give characters and personas an animated avatar that reacts while a reply streams in. **2D Avatars** shows PNGTuber-style sprites or mesh avatars. **3D Avatars** shows VRM, MMD PMX, GLB and FBX models. Faces follow the reply, and mouths move with the text or with text-to-speech.
+Two downloadable agents give characters and personas an animated avatar that reacts while a reply streams in. **2D Avatars** shows PNGTuber-style sprites, mesh avatars and Iki rigged avatars. **3D Avatars** shows VRM, MMD PMX, GLB and FBX models. Faces follow the reply, and mouths move with the text or with text-to-speech.
 
 Live2D models are not supported. Live2D's licence needs a separate agreement even for free open-source apps, and its runtime cannot ship with Marinara Engine.
 
@@ -19,7 +19,7 @@ An avatar shows in a Roleplay, visual novel or Game chat when agents are on and 
 Open **Agents**, open **2D Avatars** or **3D Avatars**, and use the **Avatars** section near the top.
 
 1. In **Character or persona**, choose who gets the avatar. Names marked **Has an avatar** already have one.
-2. In **Avatar type**, choose the kind. 2D Avatars offers **PNGTuber sprites** and **Mesh avatar**. 3D Avatars offers **VRM model**, **MMD PMX model** and **GLB or FBX model**.
+2. In **Avatar type**, choose the kind. 2D Avatars offers **PNGTuber sprites**, **Mesh avatar** and **Iki / Kanadeus**. 3D Avatars offers **VRM model**, **MMD PMX model** and **GLB or FBX model**.
 3. Set it up in that type's section below: use your sprites or import a file, choose the face for each feeling, or remove it.
 4. Use **Preview** to check it. **Try a face** switches feelings and **Talk** moves the mouth. With nothing to show yet, the preview shows an example avatar.
 5. Turn on **Show this avatar in chats**.
@@ -49,7 +49,7 @@ Group chats show every member with a saved, enabled avatar whose agent is on, wi
 
 ## 2D avatars: PNGTuber sprites and mesh avatars
 
-**2D Avatars** shows one of two kinds of avatar. **PNGTuber sprites** are flat pictures that swap faces, open their mouth and blink. **Mesh avatars** are drawings that move their head, eyes and mouth smoothly. Set both up on the agent's page after you pick a character or persona.
+**2D Avatars** shows one of three kinds of avatar. **PNGTuber sprites** are flat pictures that swap faces, open their mouth and blink. **Mesh avatars** are drawings that move their head, eyes and mouth smoothly. Set them up on the agent's page after you pick a character or persona.
 
 ### PNGTuber sprites
 
@@ -89,6 +89,17 @@ Under **Look for each feeling**, choose what each feeling shows: one of the six 
 Every file is checked on import. A damaged file, a file too detailed to play smoothly, or one that unpacks to more than the upload limit is refused with a short reason. Only the parts the avatar needs are kept, so the original illustration inside is not stored. The artwork belongs to its creator, so check its licence before you share it.
 
 Mesh avatars need WebGL2, which current browsers have. Without it, or when the browser stops the graphics to save memory, the avatar shows your PNGTuber setup or sprites instead.
+
+### Iki / Kanadeus avatars
+
+A self-contained `.iki` model is a JSON rig with embedded images, parameters, named expressions and animation clips. Export an **Iki** runtime model, not a `.kanadeus` editing project, from [Kanadeus](https://github.com/Linaqruf/kanadeus) or [Iki](https://github.com/zeikar/iki). On **2D Avatars**, select your character or persona, then **Iki / Kanadeus → Import .iki model**.
+
+- The preview's **Named expression** dropdown lists the exported expressions as written in the model. **Model motion → Play motion** plays the selected motion group once (the first clip); it then returns to the chosen face. An exact named expression or motion label emitted by the existing avatar director also works in chats; normal emotion names use your expression bindings.
+- The avatar follows normal Marinara voice/text lip sync, gaze and idle-motion settings when the rig exposes Iki's standard parameters. The renderer only needs the existing 2D Avatars agent and WebGL2; it does not run a second frame loop. If loading or rendering fails, the owner's sprites are used when available.
+- The file stays local to your Marinara installation. Images must be embedded PNG, JPEG or WebP (no external URL, SVG or executable content). Iki files are limited to 96 MiB, up to 4096 pixels per texture side and a combined 64 MiPixels of textures to bound decoding/GPU memory. Particularly complex rigs are refused rather than freezing the chat.
+- Existing PNGTuber and mesh-avatar configurations are not replaced by an Iki import. Select **Show this avatar in chats** and the desired kind as usual.
+
+Iki runtime and format: [zeikar/iki](https://github.com/zeikar/iki), MIT license. This format is still evolving; the Engine currently pins engine 0.17.2 and format 0.18.0 to avoid accidental breaking updates.
 
 ## 3D avatars: VRM models
 

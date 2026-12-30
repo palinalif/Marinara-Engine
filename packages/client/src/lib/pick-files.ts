@@ -12,7 +12,7 @@ interface PickFilesOptions {
 }
 
 /** Extensions of the client's that iOS and Android have no type for (UTType(filenameExtension:) makes one up). */
-const NO_PHONE_TYPE = /\.(?:marinara|charx|jsonl|pmx|vmd|vrma?|vroid|mavatar|save)\b/;
+const NO_PHONE_TYPE = /\.(?:marinara|charx|jsonl|pmx|vmd|vrma?|vroid|mavatar|iki|save)\b/;
 
 /**
  * A file input's `accept` for this browser. Beside a type that the phone knows, the file pickers of iOS and of Android's

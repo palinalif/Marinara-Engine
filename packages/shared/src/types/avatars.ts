@@ -55,6 +55,8 @@ export interface AvatarFrameInput {
   /** 0..1 eyelid closure. Omitted means the renderer blinks on its own timer. */
   blink?: number;
   state: AvatarState;
+  /** A one-shot model motion requested by setup preview, not replayed on each frame. */
+  motion?: { name: string; sequence: number };
   /** Gaze target in stage coordinates, -1..1 on both axes with +y up. Omitted means straight ahead. */
   lookAt?: { x: number; y: number };
 }
@@ -416,13 +418,14 @@ export function mapSpriteExpressionToAvatarFeeling(label: string | null | undefi
 
 // Kinds and owners
 
-export const AVATAR_KINDS = ["pngtuber", "mesh-avatar", "vrm", "mmd", "glb-fbx"] as const;
+export const AVATAR_KINDS = ["pngtuber", "mesh-avatar", "iki", "vrm", "mmd", "glb-fbx"] as const;
 export type AvatarKind = (typeof AVATAR_KINDS)[number];
 
 /** The agent that has to be installed and on in a chat for each kind to show. */
 export const AVATAR_KIND_AGENT: Readonly<Record<AvatarKind, AvatarAgentId>> = Object.freeze({
   pngtuber: AVATAR_2D_AGENT_ID,
   "mesh-avatar": AVATAR_2D_AGENT_ID,
+  iki: AVATAR_2D_AGENT_ID,
   vrm: AVATAR_3D_AGENT_ID,
   mmd: AVATAR_3D_AGENT_ID,
   "glb-fbx": AVATAR_3D_AGENT_ID,
@@ -523,7 +526,7 @@ export const AVATAR_CONFIG_VERSION = 1;
  *  Check paths with isAvatarFilePath(); the pattern alone does not refuse device names. */
 export type AvatarFilePath = string;
 export const AVATAR_FILE_PATH_PATTERN =
-  /^(?:pngtuber|mesh-avatar|vrm|mmd|glb-fbx)\/[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?$/u;
+  /^(?:pngtuber|mesh-avatar|iki|vrm|mmd|glb-fbx)\/[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?$/u;
 /** CON, PRN, AUX, NUL, COM0-9 and LPT0-9 name devices on Windows, with or without an extension. */
 const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/iu;
 
@@ -575,6 +578,14 @@ export interface PngtuberAvatarData {
   motion: PngtuberMotion;
   /** Built from the owner's sprites, imported from a PNGTuber Plus `.save`, or generated. */
   source: "sprites" | "pngtuber-plus" | "generated";
+}
+
+export interface IkiAvatarData {
+  /** Self-contained validated Iki JSON model. */
+  file: AvatarFilePath;
+  expressionMap: AvatarExpressionMap;
+  expressionNames?: string[];
+  motionNames?: string[];
 }
 
 export interface MeshAvatarData {
@@ -634,6 +645,7 @@ export interface VrmAvatarData {
 export interface AvatarKindDataMap {
   pngtuber: PngtuberAvatarData;
   "mesh-avatar": MeshAvatarData;
+  iki: IkiAvatarData;
   vrm: VrmAvatarData;
   mmd: MmdAvatarData;
   "glb-fbx": GlbFbxAvatarData;
@@ -738,6 +750,7 @@ export interface AvatarOwnerSummary {
 export const AVATAR_IMPORT_EXTENSIONS: Readonly<Record<AvatarKind, readonly string[]>> = Object.freeze({
   pngtuber: [".save"],
   "mesh-avatar": [".mavatar"],
+  iki: [".iki"],
   vrm: [".vrm", ".vrma"],
   mmd: [".pmx", ".vmd", ".zip"],
   "glb-fbx": [".glb", ".fbx"],

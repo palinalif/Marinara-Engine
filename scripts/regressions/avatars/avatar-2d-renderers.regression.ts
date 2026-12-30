@@ -625,10 +625,10 @@ assert.match(
   /meshAvatarOverrides\(frame,\s*\{[^}]*mouthOpen: mouth\.mode === "hold" \? frame\.mouthOpen : undefined/u,
   "only held text visemes supply the runtime openness override",
 );
-for (const folder of ["pngtuber", "mesh-avatar"]) {
+for (const folder of ["pngtuber", "mesh-avatar", "iki"]) {
   for (const file of readdirSync(join(rendererRoot, folder))) {
     const source = readFileSync(join(rendererRoot, folder, file), "utf8");
-    for (const [key] of source.matchAll(/avatars\.(?:pngtuber|meshAvatar)\.[A-Za-z]+/gu)) {
+    for (const [key] of source.matchAll(/avatars\.(?:pngtuber|meshAvatar|iki)\.[A-Za-z]+/gu)) {
       assert.ok(known.has(key), `${folder}/${file} uses ${key}, which en.json lacks`);
     }
   }

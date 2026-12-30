@@ -25,6 +25,7 @@
     "@fastify/multipart": "^10.1.4",
     "@fastify/static": "^10.1.6",
     "@huggingface/transformers": "^4.3.1",
+    "@ikijs/format": "0.18.0",
     "@img/sharp-wasm32": "0.35.6",
     "@marinara-engine/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",

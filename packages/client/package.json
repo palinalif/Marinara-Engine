@@ -13,6 +13,8 @@
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
     "@fontsource/share-tech-mono": "5.3.0",
+    "@ikijs/engine": "0.17.2",
+    "@ikijs/format": "0.18.0",
     "@marinara-engine/shared": "workspace:*",
     "@pixiv/three-vrm": "3.5.5",
     "@pixiv/three-vrm-animation": "3.5.5",

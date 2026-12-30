@@ -164,6 +164,15 @@ export const avatarKindDataSchema = z
   .object({
     pngtuber: pngtuberAvatarDataSchema.optional(),
     "mesh-avatar": meshAvatarDataSchema.optional(),
+    iki: z
+      .object({
+        file: avatarFilePathSchema.refine((path) => path.startsWith("iki/") && path.endsWith(".iki")),
+        expressionMap: avatarExpressionMapSchema,
+        expressionNames: z.array(z.string().min(1).max(128)).max(256).optional(),
+        motionNames: z.array(z.string().min(1).max(128)).max(256).optional(),
+      })
+      .strict()
+      .optional(),
     vrm: vrmAvatarDataSchema.optional(),
     mmd: z
       .object({

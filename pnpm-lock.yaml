@@ -234,6 +234,12 @@ importers:
       '@fontsource/share-tech-mono':
         specifier: 5.3.0
         version: 5.3.0
+      '@ikijs/engine':
+        specifier: 0.17.2
+        version: 0.17.2
+      '@ikijs/format':
+        specifier: 0.18.0
+        version: 0.18.0
       '@marinara-engine/shared':
         specifier: workspace:*
         version: link:../shared
@@ -385,6 +391,9 @@ importers:
       '@huggingface/transformers':
         specifier: ^4.3.1
         version: 4.3.1(@types/node@24.19.5)
+      '@ikijs/format':
+        specifier: 0.18.0
+        version: 0.18.0
       '@img/sharp-wasm32':
         specifier: 0.35.6
         version: 0.35.6
@@ -1097,6 +1106,12 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
+
+  '@ikijs/engine@0.17.2':
+    resolution: {integrity: sha512-L+yC9KhQdTzHgiEaSkAdVS6OD+jzavzTH85CBVXDKChJN/S3AVCFuewlMheAHlk8MMl7UvHoAejsshFQWgK6QA==}
+
+  '@ikijs/format@0.18.0':
+    resolution: {integrity: sha512-c9T/eXy8AKam3DWntq8rwKzFI2DK+GSwXN/xH/a/fDsj2CWefw+doMAmUA5PAEb6MsWrf6yrtkyNTNkpCQ4ydQ==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4244,6 +4259,12 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
+
+  '@ikijs/engine@0.17.2':
+    dependencies:
+      '@ikijs/format': 0.18.0
+
+  '@ikijs/format@0.18.0': {}
 
   '@img/colour@1.1.0': {}
 
