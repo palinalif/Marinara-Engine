@@ -14,6 +14,9 @@ import {
   normalizeSpriteExpressionKey as normalizeUnicodeSpriteExpressionKey,
   normalizeSpriteLookupToken,
   spriteExpressionFacetKey,
+  splitRoleplayParagraphs,
+  type VnExpressionCue,
+  type AgentContext,
 } from "@marinara-engine/shared";
 import { buildSpriteExpressionChoices } from "../../services/game/sprite.service.js";
 import { parseExtra } from "../../services/generation/prompt-attachments.js";
@@ -673,4 +676,75 @@ export function validateSpriteExpressionEntries<T extends SpriteExpressionEntry>
   }
 
   return { expressions: validated, warnings };
+}
+
+/** Only native Iki owners participate in the extra VN cue contract. */
+export function vnIkiOwners(availableSprites: AvailableSpriteCharacter[] | undefined): AvailableSpriteCharacter[] {
+  return (Array.isArray(availableSprites) ? availableSprites : []).filter(
+    (owner) => !!(owner.ikiExpressionNames?.length || owner.ikiMotionNames?.length),
+  );
+}
+
+export function vnExpressionSections(context: AgentContext): string[] {
+  if (
+    context.chatMode !== "roleplay" ||
+    context.memory._vnExpressions !== true ||
+    !vnIkiOwners(context.memory._availableSprites as AvailableSpriteCharacter[] | undefined).length
+  )
+    return [];
+  return splitRoleplayParagraphs(context.mainResponse ?? "").slice(0, 64);
+}
+
+/** Resolve only catalog-backed cues for existing numbered pages. Never trust the model's source text. */
+export function normalizeVnExpressionCues(
+  value: unknown,
+  source: string,
+  availableSprites: AvailableSpriteCharacter[] | undefined,
+): VnExpressionCue[] {
+  if (!Array.isArray(value)) return [];
+  const pages = splitRoleplayParagraphs(source).slice(0, 64);
+  const owners = vnIkiOwners(availableSprites);
+  const byPage = new Map<number, VnExpressionCue>();
+  for (const item of value.slice(0, 1024)) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !Number.isInteger(item.paragraph) ||
+      item.paragraph < 1 ||
+      item.paragraph > pages.length ||
+      typeof item.characterId !== "string" ||
+      typeof item.expression !== "string"
+    )
+      continue;
+    const owner = owners.find((entry) => entry.characterId === item.characterId);
+    if (!owner) continue;
+    const label = [...(owner.ikiExpressionNames ?? []), ...(owner.ikiMotionNames ?? [])].find(
+      (name) => name.toLowerCase() === item.expression.trim().toLowerCase(),
+    );
+    if (!label) continue;
+    let cue = byPage.get(item.paragraph);
+    if (!cue) {
+      cue = { paragraph: item.paragraph, text: pages[item.paragraph - 1]!, expressions: Object.create(null) };
+      byPage.set(item.paragraph, cue);
+    }
+    cue.expressions[owner.characterId] ??= label;
+  }
+  return [...byPage.values()]
+    .sort((a, b) => a.paragraph - b.paragraph)
+    .map((cue) => ({ ...cue, expressions: { ...cue.expressions } }));
+}
+
+/** Preserve the existing reply-level result, adding only validated native Iki page cues. */
+export function finalizeVnExpressionCues(data: Record<string, unknown>, context: AgentContext): void {
+  const sections = vnExpressionSections(context);
+  // Strip model-supplied "validated" cues even if this was not a VN request.
+  delete data.vnExpressionCues;
+  if (sections.length) {
+    data.vnExpressionCues = normalizeVnExpressionCues(
+      data.vnExpressions,
+      context.mainResponse ?? "",
+      context.memory._availableSprites as AvailableSpriteCharacter[] | undefined,
+    );
+  }
+  delete data.vnExpressions;
 }

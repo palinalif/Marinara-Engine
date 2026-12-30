@@ -39,6 +39,7 @@ import {
   AVATAR_RENDER_BUDGET,
   avatarModelKeys,
   type AvatarDirector,
+  type AvatarExpressionPick,
   type AvatarFraming,
   type AvatarRenderer,
   type AvatarStageProps,
@@ -64,6 +65,7 @@ import { useAvatarRenderer } from "./use-avatar-renderer";
 
 /** Where avatars stand, matching the chat's saved sprite layout. */
 export interface AvatarStageLayout {
+  vnExpressionPicks?: readonly AvatarExpressionPick[];
   side?: SpriteSide | "center";
   placements?: Record<string, SpritePlacement>;
   characterVisualSettings?: Record<string, SpriteCharacterVisualSettings>;
@@ -148,6 +150,7 @@ export function AvatarStage({
   onShownChange,
   wardrobeSpriteLinks,
   wardrobeLoadingIds,
+  vnExpressionPicks,
 }: AvatarStageProps & AvatarStageLayout) {
   const { t } = useTranslation();
   const phone = useMatchMedia(AVATAR_PHONE_QUERY);
@@ -234,6 +237,12 @@ export function AvatarStage({
   useEffect(() => {
     director?.setParticipants(participants);
   }, [director, participants]);
+  useEffect(() => {
+    const ikiOwners = new Set(
+      shown.filter(({ kind }) => kind === "iki").map(({ participant }) => participant.owner.ownerId),
+    );
+    director?.setVnExpressionPicks((vnExpressionPicks ?? []).filter((pick) => ikiOwners.has(pick.ownerId)));
+  }, [director, shown, vnExpressionPicks]);
   // Read the way ChatArea decides to auto-play a Roleplay reply: the avatar then waits for the voice.
   const { data: ttsConfig } = useTTSConfig();
   const voiceAutoplay =

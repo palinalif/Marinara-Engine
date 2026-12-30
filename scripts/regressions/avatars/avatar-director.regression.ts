@@ -53,7 +53,8 @@ const director = await import("../../../packages/client/src/features/avatars/dir
 const { createSpeechClock, followMouthEnvelope } =
   await import("../../../packages/client/src/features/avatars/director/speech-clock.js");
 const replyText = await import("../../../packages/client/src/features/avatars/director/reply-text.js");
-const { publishAvatarGameLine } = await import("../../../packages/client/src/features/avatars/director/game-line-feed.js");
+const { publishAvatarGameLine } =
+  await import("../../../packages/client/src/features/avatars/director/game-line-feed.js");
 
 // ── Reading the visible reply ──
 const segmentTexts = (text: string, from: number, done: boolean) => {
@@ -289,6 +290,23 @@ roleplay.setParticipants([
   { owner: { ownerType: "character", ownerId: "alice" }, name: "Alice" },
   { owner: { ownerType: "persona", ownerId: "me" }, name: "Sam" },
 ]);
+// A selected VN page takes precedence over late reply-wide picks and preserves backwards navigation.
+const vnDirector = director.createAvatarDirector(
+  { chatId: "vn-fixture", mode: "roleplay", reducedMotion: false },
+  { classify, prepareModel: async () => ({ unsupported: null }) },
+);
+vnDirector.setParticipants([{ owner: { ownerType: "character", ownerId: "alice" }, name: "Alice" }]);
+vnDirector.setVnExpressionPicks([{ ownerId: "alice", expression: "Pouting" }]);
+assert.equal(vnDirector.frame("alice", -3).label, "Pouting");
+vnDirector.pushExpressionPicks([{ ownerId: "alice", expression: "happy" }]);
+assert.equal(vnDirector.frame("alice", -2).label, "Pouting");
+vnDirector.setVnExpressionPicks([{ ownerId: "alice", expression: "Scene_Idol" }]);
+assert.equal(vnDirector.frame("alice", -1).label, "Scene_Idol");
+vnDirector.setVnExpressionPicks([{ ownerId: "alice", expression: "Pouting" }]);
+assert.equal(vnDirector.frame("alice", 0).label, "Pouting");
+vnDirector.setVnExpressionPicks([]);
+assert.equal(vnDirector.frame("alice", 1).label, "happy");
+vnDirector.dispose();
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 let frames: Record<string, AvatarFrameInput> = {};
 const step = async (ms: number, onFrame?: () => void) => {

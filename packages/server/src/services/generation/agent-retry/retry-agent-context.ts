@@ -845,7 +845,7 @@ export async function buildRetryAgentContext(args: {
         }
       : {}),
     streaming,
-    memory: {},
+    memory: { _vnExpressions: chatMeta.roleplayDisplayStyle !== "classic" },
     lorebookEntryCounts: promptMacroContext.lorebookEntryCounts,
     lorebookIncludes: promptMacroContext.lorebookIncludes,
   };

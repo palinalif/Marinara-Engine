@@ -32,13 +32,16 @@ replaceBuiltInAgentDefinitions([
   },
 ]);
 const spritePrompts: string[] = [];
+let vnExpressions: unknown[] = [];
 let expressionOutput: { characterId: string; expression: string }[] = [];
 const provider = await startFakeProvider((_request, response, raw) => {
   const body = JSON.parse(raw);
   const prompt = JSON.stringify(body.messages);
   const expression = prompt.includes("IKI_EXPRESSION_FIXTURE");
   if (expression) spritePrompts.push(prompt);
-  const content = expression ? JSON.stringify({ expressions: expressionOutput }) : "Alice smiles. Bob frowns.";
+  const content = expression
+    ? JSON.stringify({ expressions: expressionOutput, vnExpressions })
+    : "Alice smiles.\n\nBob frowns.";
   if (body.stream) {
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.end(
@@ -119,11 +122,19 @@ try {
       enableMemoryRecall: false,
       spriteCharacterIds: [alice.id],
       groupChatMode: "merged",
+      roleplayDisplayStyle: "visual-novel",
     });
     await chats.createMessage({ chatId: ikiChat.id, role: "user", content: "The performer begins a show." });
     expressionOutput = [
       { characterId: ikiOwner.id, expression: "Scene_Idol" },
       { characterId: alice.id, expression: "happy" },
+    ];
+    vnExpressions = [
+      { paragraph: 1, characterId: ikiOwner.id, expression: "Pouting" },
+      { paragraph: 2, characterId: ikiOwner.id, expression: "Scene_Idol" },
+      { paragraph: 99, characterId: ikiOwner.id, expression: "Pouting" },
+      { paragraph: 1, characterId: "invalid-owner", expression: "Scene_Idol" },
+      { paragraph: 2, characterId: alice.id, expression: "happy" },
     ];
     const generated = await app.inject({
       method: "POST",
@@ -132,6 +143,7 @@ try {
     });
     assert.equal(generated.statusCode, 200, generated.body);
     assert(!generated.body.includes('"type":"error"'), generated.body);
+    assert.equal(spritePrompts.length, 1, "one expression call for the entire VN response");
     const expressionPrompt = spritePrompts.at(-1)!;
     assert(
       expressionPrompt.includes(ikiOwner.id) &&
@@ -141,10 +153,16 @@ try {
     assert(expressionPrompt.includes("use neutral only when genuinely calm or unclear"));
     const latest = (await chats.listMessages(ikiChat.id)).at(-1)!;
     assert.equal(JSON.parse(latest.extra).spriteExpressions[ikiOwner.id], "Scene_Idol");
+    assert(expressionPrompt.includes("vnExpressions"));
+    assert.deepEqual(JSON.parse(latest.extra).vnExpressionCues, [
+      { paragraph: 1, text: "Alice smiles.", expressions: { [ikiOwner.id]: "Pouting" } },
+      { paragraph: 2, text: "Bob frowns.", expressions: { [ikiOwner.id]: "Scene_Idol" } },
+    ]);
     expressionOutput = [
       { characterId: ikiOwner.id, expression: "Pouting" },
       { characterId: alice.id, expression: "happy" },
     ];
+    vnExpressions = [{ paragraph: 2, characterId: ikiOwner.id, expression: "Pouting" }];
     const retried = await app.inject({
       method: "POST",
       url: "/api/generate/retry-agents",
@@ -152,8 +170,12 @@ try {
     });
     assert.equal(retried.statusCode, 200, retried.body);
     assert(!retried.body.includes('"type":"error"'), retried.body);
+    assert.equal(spritePrompts.length, 2, "one additional call on explicit retry");
     assert(spritePrompts.at(-1)!.includes("Scene_Idol"));
     assert.equal(JSON.parse((await chats.getMessage(latest.id))!.extra).spriteExpressions[ikiOwner.id], "Pouting");
+    assert.deepEqual(JSON.parse((await chats.getMessage(latest.id))!.extra).vnExpressionCues, [
+      { paragraph: 2, text: "Bob frowns.", expressions: { [ikiOwner.id]: "Pouting" } },
+    ]);
   } finally {
     capabilityPackageManager.installed = originalInstalled;
   }

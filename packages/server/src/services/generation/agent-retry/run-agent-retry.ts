@@ -91,6 +91,7 @@ import {
   completeRequiredSpriteExpressionEntries,
   normalizeRequiredSpriteExpressionIds,
   validateSpriteExpressionEntries,
+  finalizeVnExpressionCues,
 } from "../../../routes/generate/expression-agent-utils.js";
 import { forceImageGenerationScopeError } from "../custom-agent-image-settings.js";
 import {
@@ -1233,6 +1234,7 @@ export function createAgentRetryRunner(db: DB, activeCustomLorebookReadBehindRun
             transition?: string;
           }>;
         };
+        finalizeVnExpressionCues(spriteData, agentContext);
         const availableSprites = agentContext.memory._availableSprites as
           Array<{ characterId: string; characterName: string; expressions: string[] }> | undefined;
         if (Array.isArray(availableSprites)) {

@@ -21,7 +21,7 @@ function isSavedExpression(entry: unknown): entry is SavedExpression {
  * - The persona's expression goes to the user message, not the reply.
  */
 export async function applySpriteExpressionsResult(result: AgentResult, deps: AgentResultEffectDeps): Promise<void> {
-  const spriteData = result.data as { expressions?: unknown };
+  const spriteData = result.data as { expressions?: unknown; vnExpressionCues?: unknown };
   if (!deps.messageId || !Array.isArray(spriteData.expressions)) return;
   const { userIdentityId, characterIds, individualReplyTargets, findPersonaMessageId } = deps.sprites;
   const saved = spriteData.expressions.filter(isSavedExpression);
@@ -42,6 +42,7 @@ export async function applySpriteExpressionsResult(result: AgentResult, deps: Ag
     await deps.chats.updateMessageExtraForSwipe(deps.messageId, deps.swipeIndex, {
       ...(Object.keys(exprMap).length > 0 ? { spriteExpressions: exprMap } : {}),
       expressionSpriteIds: saved.map((entry) => entry.characterId),
+      ...(Array.isArray(spriteData.vnExpressionCues) ? { vnExpressionCues: spriteData.vnExpressionCues } : {}),
     });
     deps.signal?.throwIfAborted();
     // The last reply keeps the whole turn's map, which marks the turn's sprites active (#6024). Earlier Individual

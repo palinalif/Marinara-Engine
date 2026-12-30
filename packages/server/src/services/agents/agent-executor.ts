@@ -1,4 +1,9 @@
-import { buildIkiCuePromptLines } from "../../routes/generate/expression-agent-utils.js";
+import {
+  buildIkiCuePromptLines,
+  vnExpressionSections,
+  vnIkiOwners,
+  type AvailableSpriteCharacter,
+} from "../../routes/generate/expression-agent-utils.js";
 import { roomAgentAllowed } from "../multiplayer/generation-policy.js";
 import { resolvePersonaStatBars } from "./persona-stat-bars.js";
 import {
@@ -592,6 +597,22 @@ function buildAgentOutputFormatBody(
     parts.push("");
     parts.push(`Agent ${JSON.stringify(config.type)} (${config.name}):`);
     parts.push(template || "Return the requested output for this agent.");
+    if (config.type === "expression") {
+      const sections = vnExpressionSections(context);
+      if (sections.length) {
+        const owners = vnIkiOwners(context.memory._availableSprites as AvailableSpriteCharacter[] | undefined);
+        parts.push(
+          'Also return a "vnExpressions" array in the expression agent object alongside "expressions": each item is {"paragraph":1,"characterId":"exact owner id","expression":"exact authored Iki expression or motion"}. Preserve the usual whole-reply expressions.',
+        );
+        parts.push(
+          "For every numbered paragraph below, choose the fitting authored Iki face or gesture for each listed Iki owner as the scene unfolds. Repeat a cue when it still fits; do not select an unrelated gesture just to vary it. Use only exact names from available sprites. Owners: " +
+            owners.map((owner) => owner.characterId).join(", "),
+        );
+        parts.push("<vn_sections>");
+        sections.forEach((section, index) => parts.push(`Paragraph ${index + 1}: ${escapeXml(section)}`));
+        parts.push("</vn_sections>");
+      }
+    }
     const wardrobeInstruction = trackerWardrobeInstruction(config, context);
     if (wardrobeInstruction) parts.push(wardrobeInstruction);
     if (config.settings.jsonContextOutput === true && resolveAgentResultType(config) === "context_injection") {

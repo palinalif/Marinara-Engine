@@ -26,6 +26,7 @@ import { usePendingMessageDeleteIds } from "../../hooks/use-chats";
 import { usePageActivity } from "../../hooks/use-page-activity";
 import {
   appendContinuationMessageContent,
+  resolveVnExpressionPicks,
   isLongTermMemoryChatSummaryPromptAllowed,
   mergedReplyRoster,
   STORYBOARD_AGENT_ID,
@@ -1198,6 +1199,10 @@ function RoleplayContent({
   const [vnSelectedMessageId, setVnSelectedMessageId] = useState<string | null>(null);
   const [vnParagraphIndex, setVnParagraphIndex] = useState<number | null>(null);
   const [vnParagraphCount, setVnParagraphCount] = useState<number>(1);
+  const [vnPage, setVnPage] = useState<{ messageId: string; swipeIndex: number; index: number; text: string } | null>(
+    null,
+  );
+
   const [vnSpeech, setVnSpeech] = useState<RoleplayTTSParagraphDetail | null>(null);
   const pendingVnPrevious = useRef<string | null>(null);
 
@@ -1278,6 +1283,29 @@ function RoleplayContent({
 
   // The reply shown can hold fewer paragraphs than the place kept, as when an unsaved stream ends.
   const currentParagraphIndex = Math.max(0, Math.min(vnParagraphIndex ?? Infinity, vnParagraphCount - 1));
+
+  const vnExpressionPicks = useMemo(() => {
+    if (
+      !visualNovel ||
+      hasLiveStream ||
+      vnHistoryOpen ||
+      !activeVnMessage ||
+      !vnPage ||
+      activeVnMessage.id !== vnPage.messageId ||
+      (activeVnMessage.activeSwipeIndex ?? 0) !== vnPage.swipeIndex ||
+      vnPage.index !== currentParagraphIndex
+    )
+      return [];
+    const cues = parseMessageExtraRecord(activeVnMessage.extra).vnExpressionCues;
+    const picks = resolveVnExpressionPicks(cues, vnPage.index, vnPage.text);
+    if (picks.length) return picks;
+    // A display-only macro/regex may change text, but if the page count is unchanged
+    // we can still identify a matching, unedited source paragraph.
+    const rawPages = splitRoleplayParagraphs(activeVnMessage.content);
+    return rawPages.length === vnParagraphCount
+      ? resolveVnExpressionPicks(cues, vnPage.index, rawPages[vnPage.index] ?? "")
+      : [];
+  }, [visualNovel, hasLiveStream, vnHistoryOpen, activeVnMessage, vnPage, currentParagraphIndex, vnParagraphCount]);
 
   const [ttsState, setTtsState] = useState(ttsService.getState());
   useEffect(() => ttsService.subscribe((state) => setTtsState(state)), []);
@@ -2039,6 +2067,7 @@ function RoleplayContent({
             <AvatarStage
               chatId={activeChatId}
               mode="roleplay"
+              vnExpressionPicks={vnExpressionPicks}
               participants={avatarParticipants}
               enabledAgentIds={avatarAgentIds}
               side={visualNovel ? "center" : spritePosition}
@@ -2423,6 +2452,7 @@ function RoleplayContent({
                             replyCheckup={activeVnMessage.id === replyCheckupMessageId ? replyCheckup : undefined}
                             visualNovel
                             visualNovelSpeech={vnSpeech}
+                            onVisualNovelPage={setVnPage}
                             onVisualNovelSpeechParagraph={setVnParagraphIndex}
                             visualNovelParagraphIndex={vnParagraphIndex ?? undefined}
                             onVisualNovelParagraphCount={setVnParagraphCount}

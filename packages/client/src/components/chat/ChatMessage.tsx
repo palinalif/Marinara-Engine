@@ -970,6 +970,7 @@ interface ChatMessageProps {
   visualNovelParagraphIndex?: number;
   /** Callback notifying the total number of paragraphs available in this message for VN rendering. */
   onVisualNovelParagraphCount?: (count: number) => void;
+  onVisualNovelPage?: (page: { messageId: string; swipeIndex: number; index: number; text: string }) => void;
   visualNovelMediaTarget?: HTMLElement | null;
   /** Whether the live Roleplay response has begun emitting visible output. */
   streamingOutputStarted?: boolean;
@@ -1900,6 +1901,7 @@ export const ChatMessage = memo(function ChatMessage({
   onVisualNovelSpeechParagraph,
   visualNovelParagraphIndex,
   onVisualNovelParagraphCount,
+  onVisualNovelPage,
   visualNovelMediaTarget,
   streamingOutputStarted = false,
   streamingContent,
@@ -3547,6 +3549,16 @@ export const ChatMessage = memo(function ChatMessage({
       : vnParagraphs.length - 1;
 
   const text = visualNovel ? (vnParagraphs.length > 0 ? (vnParagraphs[activeVnParagraphIndex] ?? "") : "") : fullText;
+  useLayoutEffect(() => {
+    if (visualNovel && !isStreaming && onVisualNovelPage) {
+      onVisualNovelPage({
+        messageId: message.id,
+        swipeIndex: message.activeSwipeIndex ?? 0,
+        index: activeVnParagraphIndex,
+        text,
+      });
+    }
+  }, [visualNovel, isStreaming, onVisualNovelPage, message.id, message.activeSwipeIndex, activeVnParagraphIndex, text]);
   const htmlScopeClass = useMemo(() => {
     const suffix = message.id.replace(/[^a-zA-Z0-9_-]/g, "");
     return `mari-html-message-${suffix || "content"}`;

@@ -887,6 +887,7 @@ import {
   playerTurnAwaitsExpression,
   normalizeSpriteDisplayModes,
   validateSpriteExpressionEntries,
+  finalizeVnExpressionCues,
 } from "../../routes/generate/expression-agent-utils.js";
 import { ProviderPermissionError } from "../../lib/app-error.js";
 import { debugJson, logger, logDebugOverride } from "../../lib/logger.js";
@@ -7315,7 +7316,7 @@ export function createGenerationRunner(
                   : {}),
               }
             : null,
-          memory: {},
+          memory: { _vnExpressions: chatMeta.roleplayDisplayStyle !== "classic" },
           lorebookEntryCounts: promptMacroContext.lorebookEntryCounts,
           lorebookIncludes: promptMacroContext.lorebookIncludes,
           writableLorebookIds: null,
@@ -15454,6 +15455,7 @@ export function createGenerationRunner(
               }
             }
             spriteData.expressions = validatedExpressions;
+            finalizeVnExpressionCues(spriteData, postAgentContext);
 
             return { ...result, data: spriteData };
           };

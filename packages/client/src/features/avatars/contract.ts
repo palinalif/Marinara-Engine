@@ -158,6 +158,8 @@ export interface AvatarDirector {
   setParticipants(participants: readonly AvatarParticipant[]): void;
   pushStreamText(update: AvatarStreamUpdate): void;
   pushExpressionPicks(picks: readonly AvatarExpressionPick[]): void;
+  /** Overrides the face only while the corresponding VN paragraph is on screen. */
+  setVnExpressionPicks(picks: readonly AvatarExpressionPick[]): void;
   pushGameLine(line: AvatarGameLine): void;
   setAudioSource(ownerId: string, source: AvatarAudioLevelSource | null): void;
   /** Whether text-to-speech auto-play reads Roleplay replies in this chat (read when a reply starts). */

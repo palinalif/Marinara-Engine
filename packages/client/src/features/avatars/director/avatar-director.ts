@@ -220,6 +220,7 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
   const prepareModel = hooks.prepareModel ?? defaultPrepareModel;
   const T = AVATAR_DIRECTOR_TIMING;
   const owners = new Map<string, OwnerState>();
+  let vnPicks = new Map<string, string>();
   // Audio can already be playing when the stage mounts, before its participants are registered.
   const audioSources = new Map<string, AvatarAudioLevelSource>();
   /** Sentence text → classification (a Map hashes the text). */
@@ -852,6 +853,9 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
         }
       }
     },
+    setVnExpressionPicks(picks: readonly AvatarExpressionPick[]) {
+      vnPicks = new Map(picks.map((pick) => [pick.ownerId, pick.expression]));
+    },
     pushGameLine(line: AvatarGameLine) {
       if (mode !== "game") return;
       lineShownThisTurn = true;
@@ -931,11 +935,20 @@ export function createAvatarDirector(options: AvatarDirectorOptions, hooks: Avat
       } else {
         owner.audioOpen = 0;
       }
+      const vnLabel = mode === "roleplay" ? vnPicks.get(ownerId) : undefined;
+      const vnEmotion = vnLabel
+        ? (mapSpriteExpressionToAvatarEmotion(vnLabel) ?? { emotion: "neutral" as const, weight: 1 })
+        : null;
+      const vnFeeling = vnLabel ? mapSpriteExpressionToAvatarFeeling(vnLabel) : null;
       return {
-        emotion: owner.emotion,
-        emotionWeight: owner.weight,
-        label: owner.label,
-        feeling: owner.feeling,
+        emotion: vnEmotion?.emotion ?? owner.emotion,
+        emotionWeight: vnEmotion?.weight ?? owner.weight,
+        label: vnLabel ?? owner.label,
+        feeling: vnLabel
+          ? vnFeeling && AVATAR_FEELING_EMOTIONS[vnFeeling].emotion === vnEmotion?.emotion
+            ? vnFeeling
+            : null
+          : owner.feeling,
         viseme,
         mouthOpen,
         state: stateOf(owner),
