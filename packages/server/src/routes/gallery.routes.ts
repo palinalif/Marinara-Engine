@@ -26,6 +26,8 @@ import {
   swapMariPreviewAssetInMessage,
 } from "../services/mari-db/mari-images.service.js";
 import { MARI_PREVIEW_CHAT_ID } from "../services/mari-db/mari-preview-list.js";
+import { ChatVideoError } from "../services/video/chat-video-generation.js";
+import { callBackgroundVideoStatus, generateCallBackgroundVideo } from "../services/gallery/call-background-video.js";
 import { SceneVideoPromptReviewError } from "../services/video/scene-video-prompt-review.js";
 import { serializeSceneVideo } from "../services/video/chat-video-messages.js";
 import { parseChatMetadata } from "../services/chats/chat-records.js";
@@ -250,6 +252,36 @@ export async function galleryRoutes(app: FastifyInstance) {
       });
     },
   );
+
+  // A call backdrop never becomes a chat-message attachment or the chat's latest scene video.
+  app.get<{ Params: { chatId: string } }>("/call-background-video/:chatId", async (req, reply) => {
+    try {
+      return await callBackgroundVideoStatus(app.db, req.params.chatId);
+    } catch (err) {
+      if (err instanceof ChatVideoError) return reply.status(err.statusCode).send({ error: err.message });
+      throw err;
+    }
+  });
+
+  app.post<{ Params: { chatId: string } }>("/call-background-video/:chatId", async (req, reply) => {
+    const input = z
+      .object({
+        source: z.object({ kind: z.enum(["gallery-image", "image"]), id: z.string().min(1).max(1024) }).strict(),
+      })
+      .strict()
+      .parse(req.body);
+    const signal = createResponseAbortSignal(
+      reply,
+      SCENE_VIDEO_GENERATION_TIMEOUT_MS,
+      "Call background video generation",
+    );
+    try {
+      return await generateCallBackgroundVideo(app.db, req.params.chatId, input.source, signal);
+    } catch (err) {
+      if (err instanceof ChatVideoError) return reply.status(err.statusCode).send({ error: err.message });
+      throw err;
+    }
+  });
 
   app.post("/generate-scene-video/preview", async (req, reply) => {
     const input = generateSceneVideoSchema.parse(req.body);
