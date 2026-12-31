@@ -79,6 +79,8 @@ export async function generateAndSaveChatVideo(
     chatId: string;
     prompt: string;
     referenceImage?: VideoReferenceImage;
+    loopReference?: boolean;
+    updateSceneLastVideo?: boolean;
     sourceTag: string | null;
     sourcePath: string | null;
     characterIds?: string[];
@@ -102,6 +104,7 @@ export async function generateAndSaveChatVideo(
       fps: runtime.comfyFps,
       atlasModelOptions: runtime.atlasModelOptions,
       referenceImage: args.referenceImage,
+      lastFrameImage: args.loopReference ? args.referenceImage : undefined,
       publicReferenceUpload: runtime.publicReferenceUpload,
       queue: args.queue,
       connectionKey: videoConnectionId,
@@ -124,7 +127,9 @@ export async function generateAndSaveChatVideo(
     });
     if (!row) throw new Error("Video metadata could not be saved");
     savedFilePath = null;
-    await createChatsStorage(db).patchMetadata(args.chatId, () => ({ sceneLastVideoId: row.id }));
+    if (args.updateSceneLastVideo !== false) {
+      await createChatsStorage(db).patchMetadata(args.chatId, () => ({ sceneLastVideoId: row.id }));
+    }
     logger.info("[chat-video] saved video %s for chat %s", row.id, args.chatId);
     return serializeSceneVideo(row);
   } finally {
