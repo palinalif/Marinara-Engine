@@ -11,10 +11,12 @@ import { useUpdateMessageExtra } from "../../hooks/use-chats";
 import { useRoleplayHtmlArtifactRunning } from "../../hooks/use-roleplay-commands";
 import { showConfirmDialog } from "../../lib/app-dialogs";
 import { applyInlineMarkdown } from "../../lib/markdown";
+import { isMessageControl } from "../../lib/message-controls";
 import { useChatStore } from "../../stores/chat.store";
 import { SettingsSwitch } from "../panels/settings/SettingControls";
 import { Modal } from "../ui/Modal";
 import { Popover } from "../ui/Popover";
+import { Textarea } from "../ui/Input";
 import type { MessageNoteSharing } from "./MessageMarks";
 
 const ACTION_CLASS =
@@ -48,12 +50,14 @@ export function RoleplayMaskPhrase({
         // The padding grows only what a finger can hit; an inline box's own padding doesn't move the lines.
         className="cursor-pointer rounded-sm underline decoration-current/45 decoration-dotted underline-offset-4 hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] pointer-coarse:py-3"
         onClick={(event) => {
+          if (isMessageControl(event.target, event.currentTarget)) return;
           event.stopPropagation();
           setOpen(!open);
         }}
         onDoubleClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
+          if (isMessageControl(event.target, event.currentTarget)) return;
           event.preventDefault();
           event.stopPropagation();
           setOpen(!open);
@@ -191,14 +195,14 @@ function MaskCard({
       <label htmlFor={`${id}-truth`} className="block text-xs text-[var(--muted-foreground)]">
         {t("roleplay.commands.mask.truth")}
       </label>
-      <textarea
+      <Textarea
         id={`${id}-truth`}
         data-autofocus={focused || undefined}
         value={truth}
         rows={2}
         maxLength={4_000}
         onChange={(event) => setTruth(event.target.value)}
-        className="min-h-11 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-2 leading-5 focus-visible:outline focus-visible:outline-[var(--primary)]"
+        className="w-full resize-y"
       />
       {others.length > 0 && (
         <fieldset className="min-w-0 space-y-1">

@@ -1,6 +1,6 @@
 # Optional Agent and Capability Packages
 
-Status: implemented; first shipped in the v2.3.0 development cycle (issue #3612). The current Capability API is the `supportedCapabilityApi` constant in `packages/shared/src/schemas/capability-package.schema.ts` (1.879 when this line was checked). The version sections below are not in numeric order.
+Status: implemented; first shipped in the v2.3.0 development cycle (issue #3612). The current Capability API is the `supportedCapabilityApi` constant in `packages/shared/src/schemas/capability-package.schema.ts` (1.883 when this line was checked). The version sections below are not in numeric order.
 
 ## Objective
 
@@ -1071,6 +1071,44 @@ await api.registerRoutes(
 - A path the package first registered with `registerPrivilegedRoutes` in the same Engine run keeps the admin check until the Engine restarts, because Fastify keeps the hooks of a route's first registration.
 - A package does not need to declare 1.869. An Engine before 1.869 ignores `media` and keeps the admin check, so the file loads only where the package's other routes work.
 
+### Capability API 1.883: package tables in a fixed number of files
+
+`context.app.db._fileStore.registerTables(tables, { groupRows: true })` keeps each listed table's rows in 32 files instead of one file per row, which opens much faster for a large table. An older Engine ignores the second argument and keeps one file per row, so the package needs no version declaration. A package that uses `groupRows` must always `await` `registerTables`, because it answers a promise on a computer too. The Engine then reads the rows in short steps and keeps answering requests meanwhile.
+
+The Engine converts an existing table in the background when it registers the table with the option, and keeps an archive of the old rows. A package that is updated while the Engine runs is converted at the next Engine start. A converted table stays converted when a later package version leaves the option out. An Engine older than storage format 14 refuses to start on the converted data. See `docs/development/file-storage.md`.
+
+### Capability API 1.882: a ruleset's Choose Your Action fights
+
+A ruleset definition may have `cya`: how it fights in Choose Your Action, a turn-based style without a board. Somebody picks an action, whoever it is aimed at may answer, the ruleset's own dice are thrown, and the file says what comes of it. A ruleset with `cya` and no `combat` is played in this style; beside `combat` it is one more style to pick. Only `actions`, `health` and `foes` are required, and no part belongs to one system.
+
+- `order`, `turn`: who acts when (the party first, or by a number off the sheet), and how many main and bonus actions a turn has.
+- `actions`: what may be done, each with a `check`, the `answers` it allows, `cost`, `extras`, and what happens when it wins, ties or loses. `answers` are what a target may do about it (dodge, fight back, dive for cover).
+- `compare`: how two rolls are held against each other: by their outcome `bands`, or by their `totals`.
+- `health`: harm off a `pool` (with armor, major wounds and dying), on `boxes` with consequences, or a danger that takes a number of `steps`.
+- `weapons`, `range`, `crowded`, `best`: what the weapon list on the sheet means, how distance makes a shot harder, and which bands do the most harm.
+- `spends`, `invoke`, `pool`, `concede`: what is paid once the dice have fallen, for the party and for its foes.
+- `dread`: what the sight of a creature costs, and when somebody breaks. `breaks` is a loss of so much at once, and `limits` what a counter comes to as it rises to a part of another or falls to a number. Both also hold for a check on that save outside a fight, where the bout is told to the Game Master.
+- `zones`, `chase`, `places`, `conditions`, `ends`: where people stand, how they run, what a place gives, what a condition does to a roll, and what a full or empty counter means.
+- `foes`: `grades` for people and things the story makes up, and `creatures` with a `threat` beside one member of the party.
+
+A number on a sheet is written `{ "skill": "dodge" }` (also `save`, `ability`, `derived`, `field`, `track`, `pool`); a foe reads the same id from its own `numbers`, where `any` stands for every skill and save it does not name. Harm is written as dice, numbers and words added up, such as `1d10+db` or `margin`, with the words explained in `amounts`.
+
+Somebody can fight with the weapons on their sheet and with any in their bags that `weapons.known` has a name for.
+
+A weapon may name the `ammo` it is loaded with, which comes out of the bags. It starts a fight holding as many as the party carries for it, up to its `shots`, so a gun nobody has rounds for is empty. `weapons.take` is the action that picks up a fallen friend's weapon, and `weapons.crossfire` makes a shot at somebody a friend is fighting hand to hand harder.
+
+Install refuses a definition with `cya` under a declaration older than 1.882.
+
+### Capability API 1.880: checks that move the sheet
+
+Three optional parts of a ruleset, for systems whose dice cost something:
+
+- `resolution.marks`: what a roll writes on the roller's sheet by itself. Each has `on` (`always`, `success`, `failure`, `critical-success`, `critical-failure`, `complication`, `dark-highest`, `exact`), may be held to outcome `bands` or to some `skills`, `saves` or `abilities`, and moves one `track` or `pool` `up` or `down` by an `amount`: a number, dice, a number less the highest die (`{ "lessHighest": 6 }`), or `"stakes"`, which the Game Master writes on the check as `stakes="1/1d6"` (on a success, on a failure).
+- `resolution.buys`: what a player may pay for, from a track or a pool. `dice` are bought before the roll, on kinds that throw a pool. `bonus` is added to a failed roll as often as makes it succeed, up to `most`, and costs nothing where it could not. `reroll` throws a failed check again. The Game Master writes `buy="id"` on the check.
+- `atMax` and `atMin` on a plain track: other tracks it moves, a state it sets, where it `resets` to, and words for the Game Master.
+
+The record then has `bought="…"` and `marked="…"`, and the Game Master writes no sheet command for either. Install refuses a definition with any of them under a declaration older than 1.880.
+
 ### Capability API 1.879: free hands, grips that end with distance, and a budget floor
 
 - A contest in `combat.contests` may need an item slot free (`freeSlot`). Without one free, the contest is not offered.
@@ -1130,7 +1168,7 @@ It does not check a function read from what `require()` returns, or a name only 
 - `fetch` reaches the Engine's own API as on a computer, at `http://127.0.0.1` or `http://localhost` with the port in `process.env.PORT`, or 7860 when that is not set. The app answers the request itself and checks it as a computer does, so send the same headers. Do not take the port from a request your routes receive: on a phone that is not the port the Engine answers on.
 - The Engine answers its own address only once it has started. A request made in `activate` while the Engine starts fails there, as on a computer.
 - `fetch` reaches every other address through the app.
-- Await `context.app.db._fileStore.registerTables(tables)`. On a phone it returns a promise and reads the tables' files first, so a query on one of the tables fails until the promise resolves. On a computer it registers them before it returns.
+- Await `context.app.db._fileStore.registerTables(tables)`. On a phone it returns a promise and reads the tables' files first, so a query on one of the tables fails until the promise resolves. On a computer it registers them before it returns, unless the package passes `groupRows` (see Capability API 1.883).
 - `api.files.adoptLegacyFolder` copies an old folder that came with a profile or a backup from a computer. Each copy has the time it was made, not the date of the original, because a phone's storage sets file times itself.
 
 ## Compatibility migration
@@ -3010,6 +3048,21 @@ Server packages can call `api.runtime.integrations` to use the current Engine's 
 - `speech.transcribe(audio, { filename, mimeType, signal })` sends recorded audio to the speech-to-text server the user set in the **Dictation** job settings in **Connections** and resolves the transcript, or `null` while that server is off, so the package keeps its own transcription. It applies the host's URL policy (`STT_LOCAL_URLS_ENABLED`), size and time limits, and never exposes the saved key. `speech` is optional and needs no newer capability API: check `typeof api.runtime.integrations?.speech?.transcribe === "function"` and fall back on older Engines.
 
 Shared request/result types are exported by `@marinara-engine/shared`. Keep package-specific prompt building and orchestration in the package; call these host entrypoints for provider I/O instead of copying Engine service implementations. Pure helpers and types may still be bundled.
+
+### Capability API 1.881: what a video connection makes
+
+A package that animates a saved Global Gallery picture with `api.runtime.integrations.videos.animateGalleryImage` writes the prompt itself. `api.runtime.integrations.videos.describe(connectionId)` tells it what to write for. It takes the id of a saved video connection and resolves:
+
+- `minSeconds` and `maxSeconds`: the shortest and longest clip in whole seconds. These are the lengths `animateGalleryImage` gets when it asks for 1 second and for 60. A length between them can still change to the nearest one the model has. Both are the same when the service makes only one length from a picture.
+- `promptMaxLength`: the most characters of a prompt that reach the service. The Engine shortens a longer prompt, and `animateGalleryImage` refuses one of more than 20,000 characters.
+- `startsFromPicture`: `false` when the clip does not open on the picture. The model may take no picture or use it only as a reference, or the ComfyUI or SwarmUI workflow may have no slot for it. Describe the whole scene in the prompt then.
+- `instructions`: the user's **Video prompting instructions** on that connection, or `""`. They are for the model that writes the prompt, so give them to that model and do not copy them into the prompt.
+
+It needs only the `network` permission: it opens no picture, and it may ask OpenRouter or Atlas Cloud what the model takes. It rejects a connection that is missing or is not for videos, as `animateGalleryImage` does. The key, the address and the model stay in the Engine.
+
+Some services, such as NanoGPT, do not tell the Engine how long their clips can be. `maxSeconds` is then 60, the longest length the Engine asks for, and the clip may be shorter.
+
+Call it before you write each prompt, because the user can change the connection at any time. Older Engines leave the method out, so check `typeof api.runtime.integrations?.videos.describe === "function"` and choose a length yourself there. A package need not declare 1.881.
 
 ### Package audio
 

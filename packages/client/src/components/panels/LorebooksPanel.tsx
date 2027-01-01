@@ -80,7 +80,7 @@ import { ImportExportModal } from "../modals/ImportExportModal";
 import { LIBRARY_ROW_ART, LibraryArt } from "../ui/LibraryPickers";
 import { Avatar } from "../ui/Avatar";
 import { SelectionActionBar } from "../ui/SelectionActionBar";
-import { SmoothFolderContent } from "../ui/SmoothFolderContent";
+import { TreeFolderContent } from "../ui/TreeFolderContent";
 import { buildFolderCollapseActions, LibraryToolbar, useFolderExpansion } from "../ui/LibraryToolbar";
 import { LibraryFolderHeader } from "../ui/LibraryFolderHeader";
 import {
@@ -96,7 +96,7 @@ import { CardPreviewModal } from "../characters/CardPreviewModal";
 import { LorebookSelectionEnableActions } from "./library/LorebookSelectionEnableActions";
 import { LorebookSetsSection } from "./library/LorebookSetsSection";
 import { useTranslation as useUiTranslation } from "react-i18next";
-import { PanelLoadMoreBar } from "./PanelLoadMoreBar";
+import { PanelPagingFooter } from "./PanelPagingFooter";
 import type { GridTiles } from "./PanelVirtualList";
 import { PanelListSkeleton } from "../ui/PanelStates";
 import { EmptyState } from "../ui/EmptyState";
@@ -970,11 +970,7 @@ export function LorebooksPanel() {
           onMove={() => void handleMoveFolder(folder)}
           onDelete={() => handleDeleteFolder(folder)}
         />
-        <SmoothFolderContent
-          open={isExpanded}
-          className="ml-4 border-l border-[var(--border)]/20 pb-1 pl-1"
-          innerClassName="flex flex-col gap-0.5"
-        >
+        <TreeFolderContent open={isExpanded} className="pb-1">
           {subfolders.map(renderLorebookFolder)}
           {folderItems.length === 0 ? (
             subfolders.length === 0 && (
@@ -994,7 +990,7 @@ export function LorebooksPanel() {
               renderRow={(index, tiles) => renderLorebookRow(folderItems[index]!, tiles)}
             />
           )}
-        </SmoothFolderContent>
+        </TreeFolderContent>
       </div>
     );
   };
@@ -1075,7 +1071,7 @@ export function LorebooksPanel() {
             id="lorebook-category-filter"
             value={activeCategory}
             onChange={(next) => setActiveCategory(next as LorebookPanelCategory)}
-            className="mari-chrome-field h-10 w-full min-w-0 truncate py-0 pl-3 pr-3 text-xs"
+            className="mari-chrome-field mari-chrome-field--compact h-10 w-full min-w-0"
             title={localizeUi("ui.panels.lorebookspanel.lorebookCategory")}
             label={localizeUi("ui.panels.lorebookspanel.lorebookCategory")}
             options={CATEGORIES.map((cat) => ({ value: cat.id, label: localizeUi(cat.label) }))}
@@ -1209,7 +1205,7 @@ export function LorebooksPanel() {
               hasNextPage: lorebookPages.hasNextPage,
               isFetchingNextPage: lorebookPages.isFetchingNextPage,
               isFetchNextPageError: lorebookPages.isFetchNextPageError,
-              onNearEnd: () => void lorebookPages.fetchNextPage(),
+              onNearEnd: () => lorebookPages.fetchNextPage(),
             }}
             className="min-h-8 rounded-xl transition-colors"
             renderRow={(index, tiles) => renderLorebookRow(rootLorebooks[index]!, tiles)}
@@ -1218,16 +1214,14 @@ export function LorebooksPanel() {
       )}
 
       {lorebookPages.hasNextPage && (
-        <PanelLoadMoreBar
+        <PanelPagingFooter
+          kind="lorebooks"
+          grid={grid}
+          empty={rootLorebooks.length === 0}
+          isFetchingNextPage={lorebookPages.isFetchingNextPage}
+          isFetchNextPageError={lorebookPages.isFetchNextPageError}
           onLoadMore={() => void lorebookPages.fetchNextPage()}
-          disabled={lorebookPages.isFetchingNextPage}
-          // The virtual list asks for pages near its end; with no rows shown (e.g. a tag filter) it is not mounted.
-          autoLoad={sorted.length === 0 && !lorebookPages.isFetchNextPageError}
-        >
-          {lorebookPages.isFetchingNextPage
-            ? localizeUi("ui.characters.characterlibraryview.loading")
-            : localizeUi("ui.panels.characterspanel.loadMoreValue1Loaded", { value1: lorebooks.length })}
-        </PanelLoadMoreBar>
+        />
       )}
 
       {previewLorebook && (

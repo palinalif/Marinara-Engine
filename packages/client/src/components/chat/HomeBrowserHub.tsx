@@ -103,6 +103,7 @@ import { CapabilityElement } from "../capabilities/CapabilityElement";
 import { Modal } from "../ui/Modal";
 import { SHEET_BUTTON_PRIMARY } from "../ui/neutral-surface-styles";
 import { Select } from "../ui/Select";
+import { Input, Textarea } from "../ui/Input";
 import { ToggleSetting } from "../panels/settings/SettingControls";
 import { HomeAchievements } from "./HomeAchievements";
 import { ChatModeIcon } from "./ChatModeIcon";
@@ -2409,7 +2410,7 @@ export function HomeBrowserHub({ pageActive, onOpenCredits }: HomeBrowserHubProp
                 </BrowserBookmark>
                 <BrowserBookmark
                   onClick={startIntroduction}
-                  icon={<img src="/home/tab-icons/tutorial.png" alt="" className="h-4 w-4 object-contain" />}
+                  icon={<img src="/home/tab-icons/introduction.svg" alt="" className="h-4 w-4 object-contain" />}
                   tone={HOME_MODULE_ACCENTS.orange}
                 >
                   {t("onboarding.introduction.entry")}
@@ -2525,7 +2526,7 @@ export function HomeBrowserHub({ pageActive, onOpenCredits }: HomeBrowserHubProp
                     setMobileBookmarksOpen(false);
                     startIntroduction();
                   }}
-                  icon={<img src="/home/tab-icons/tutorial.png" alt="" className="h-4 w-4 object-contain" />}
+                  icon={<img src="/home/tab-icons/introduction.svg" alt="" className="h-4 w-4 object-contain" />}
                   tone={HOME_MODULE_ACCENTS.orange}
                 >
                   {t("onboarding.introduction.entry")}
@@ -3144,7 +3145,7 @@ export function HomeBrowserHub({ pageActive, onOpenCredits }: HomeBrowserHubProp
                               action: () => useUIStore.getState().setHasCompletedOnboarding(false),
                             },
                             {
-                              icon: "/home/tab-icons/tutorial.png",
+                              icon: "/home/tab-icons/introduction.svg",
                               title: t("onboarding.introduction.entry"),
                               description: t("onboarding.introduction.home.description"),
                               action: startIntroduction,
@@ -3443,24 +3444,23 @@ export function HomeBrowserHub({ pageActive, onOpenCredits }: HomeBrowserHubProp
           >
             <label className="grid gap-1 text-sm">
               {t("home.widgets.editName")}
-              <input
+              <Input
                 required
                 maxLength={80}
                 value={editingCustomWidget.title}
                 onChange={(event) => setEditingCustomWidget({ ...editingCustomWidget, title: event.target.value })}
-                className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 max-sm:text-base"
               />
             </label>
             <label className="grid gap-1 text-sm">
               {t("home.widgets.editDescription")}
-              <textarea
+              <Textarea
                 required
                 maxLength={500}
                 value={editingCustomWidget.description}
                 onChange={(event) =>
                   setEditingCustomWidget({ ...editingCustomWidget, description: event.target.value })
                 }
-                className="min-h-24 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 max-sm:text-base"
+                className="min-h-24"
               />
             </label>
             <div className="grid gap-1 text-sm">
@@ -3473,7 +3473,7 @@ export function HomeBrowserHub({ pageActive, onOpenCredits }: HomeBrowserHubProp
                   label: t(`home.widgets.accent.${accent}`),
                 }))}
                 onChange={(accent) => setEditingCustomWidget({ ...editingCustomWidget, accent })}
-                className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 max-sm:text-base"
+                className="mari-chrome-field"
               />
             </div>
             <div className="grid gap-1 text-sm">
@@ -3486,7 +3486,7 @@ export function HomeBrowserHub({ pageActive, onOpenCredits }: HomeBrowserHubProp
                   label: t(`home.widgets.icon.${icon}`),
                 }))}
                 onChange={(icon) => setEditingCustomWidget({ ...editingCustomWidget, icon })}
-                className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 max-sm:text-base"
+                className="mari-chrome-field"
               />
             </div>
             {updateCustomWidgetMutation.isError && (

@@ -195,7 +195,7 @@ export interface MarinaraHostV1 {
   /** The one QueryClient the Engine renders with. */
   readonly queryClient: QueryClient;
   readonly components: {
-    /** Capability API 1.880. A configured character avatar filling an opt-in live call tile. */
+    /** Personal build extension. Feature-detect a configured avatar filling an opt-in live call tile. */
     readonly CallAvatarTile: FC<MarinaraHostCallAvatarTileProps>;
     readonly Modal: typeof import("../components/ui/Modal").Modal;
     /** Capability API 1.830. The shared switch. */

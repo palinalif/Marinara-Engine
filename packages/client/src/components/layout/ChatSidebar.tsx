@@ -133,6 +133,7 @@ import { PickerWindow } from "../ui/PickerWindow";
 import { PickerFolderList } from "../ui/PickerFolderList";
 import { useProfilePickerItems } from "../chat/ProfilePickerField";
 import { SmoothFolderContent } from "../ui/SmoothFolderContent";
+import { TreeFolderContent } from "../ui/TreeFolderContent";
 import { HelpTooltip } from "../ui/HelpTooltip";
 import { useTranslation, useTranslation as useUiTranslation } from "react-i18next";
 import { useLocalizedUiText } from "../../localization/use-localized-ui-text";
@@ -1794,6 +1795,7 @@ export function ChatSidebar() {
           subfolders.length > 0 ? (
             // Every level shares the folder order: Reorder writes a group's new order into its own folders' slots.
             <Reorder.Group
+              data-tree-group
               axis="y"
               values={folderOrder}
               onReorder={handleFolderReorder}
@@ -1954,6 +1956,7 @@ export function ChatSidebar() {
               className="mari-chrome-field-icon pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
             />
             <Input
+              compact
               type="text"
               placeholder={t(`navigation.chatSidebar.search.${activeTab}`)}
               value={searchQuery}
@@ -1964,7 +1967,7 @@ export function ChatSidebar() {
                   setSearchQuery("");
                 }
               }}
-              className="h-10 w-full py-0 pl-8 pr-3 text-xs md:h-9"
+              className="h-10 w-full pl-8 pr-3 md:h-9"
             />
           </div>
           <div className="relative" title={localize("Sort chats")}>
@@ -1991,7 +1994,7 @@ export function ChatSidebar() {
                 manualOrder.setActive(value === "manual");
                 if (value !== "manual") setSort(value);
               }}
-              className="mari-chrome-field mari-chrome-sort-field mari-accent-animated h-10 py-0 pl-2.5 pr-7 text-[0.6875rem] md:h-9 [&>svg]:hidden"
+              className="mari-chrome-field mari-chrome-field--compact mari-chrome-sort-field mari-accent-animated h-10 pr-5 md:h-9 [&>svg]:hidden"
               label={localize("Sort chats")}
             />
             <ArrowUpDown
@@ -2662,11 +2665,7 @@ function FolderRow({
         />
       </div>
       {/* Folder contents: its subfolders, then its chats */}
-      <SmoothFolderContent
-        open={isExpanded && (entries.length > 0 || subfolders != null)}
-        className="ml-4 border-l border-[var(--border)]/20 pl-1"
-        innerClassName="flex flex-col gap-0.5"
-      >
+      <TreeFolderContent open={isExpanded && (entries.length > 0 || subfolders != null)}>
         {subfolders}
         <PanelVirtualList
           listKey={`chat-sidebar:folder:${folder.id}`}
@@ -2684,7 +2683,7 @@ function FolderRow({
             return i >= 0 ? i : undefined;
           })()}
         />
-      </SmoothFolderContent>
+      </TreeFolderContent>
     </Reorder.Item>
   );
 }
@@ -2855,7 +2854,7 @@ function UserStatusFooter({
             placeholder={localizeUi("ui.layout.userstatusfooter.whatAreYouDoing")}
             aria-label={localizeUi("ui.layout.userstatusfooter.customActivity")}
             compact
-            className="min-w-0 flex-1 px-2 py-1 text-xs max-md:h-9 max-md:min-h-9"
+            className="min-w-0 flex-1 max-md:h-9 max-md:min-h-9"
           />
           {activityFocused && !open && recentActivitySuggestions.length > 0 && (
             <div className="mari-menu absolute bottom-full left-2 right-2 mb-1 p-1.5">

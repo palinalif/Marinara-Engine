@@ -1,5 +1,6 @@
 // Game: making a game (#10605): the new game's chat, the world setup model call and its JSON repair, and the start.
 // They answer through a GenerationOutput, so a Game room drives them as the routes do.
+import { gameSetupDmLines } from "./gm-dm-prompts.js";
 import {
   normalizeCharacterLookupName,
   type RPGStatsConfig,
@@ -16,7 +17,7 @@ import {
   isCommunityRulesetId,
   rulesetLayerSelectionIssues,
   rulesetAllowsCombatStyle,
-  rulesetCombatStyles,
+  rulesetPlayedCombatStyles,
   type GameIntro,
   BUILT_IN_AGENT_IDS,
   STORYBOARD_AGENT_ID,
@@ -592,7 +593,7 @@ export function createGameSetup(db: DB, getActiveGenerations: () => Map<string, 
       // layer it cannot honour is, rather than played on rules the ruleset said it does not fit.
       if (!rulesetAllowsCombatStyle(registered.definition, parsedCreateGameInput.setupConfig.combatStyle)) {
         return rejectGenerationOutput(reply, 400, {
-          error: `The ruleset "${registered.definition.name}" plays battles only as ${rulesetCombatStyles(registered.definition)!.join(", ")}.`,
+          error: `The ruleset "${registered.definition.name}" plays battles only as ${rulesetPlayedCombatStyles(registered.definition).join(", ")}.`,
           code: "combat_style_not_allowed",
         });
       }
@@ -1222,6 +1223,7 @@ export function createGameSetup(db: DB, getActiveGenerations: () => Map<string, 
           `Difficulty: ${setupConfig.difficulty}`,
           `Player goals: ${setupConfig.playerGoals}`,
           preferences?.trim() ? `Additional preferences: ${preferences}` : "",
+          ...gameSetupDmLines(setupConfig),
           ``,
           `REMEMBER: Output ONLY the requested JSON object with the exact keys from the template. No discussion, no markdown, no extra text.`,
         ]

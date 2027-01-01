@@ -58,7 +58,7 @@ import { EXPORT_FAILED_TOAST_ID } from "../../lib/file-download";
 import { ExportFormatDialog, type ExportFormatChoice } from "../ui/ExportFormatDialog";
 import { CharacterExportPicker, ImportExportModal } from "../modals/ImportExportModal";
 import { SelectionActionBar } from "../ui/SelectionActionBar";
-import { SmoothFolderContent } from "../ui/SmoothFolderContent";
+import { TreeFolderContent } from "../ui/TreeFolderContent";
 import { buildFolderCollapseActions, LibraryToolbar, useFolderExpansion } from "../ui/LibraryToolbar";
 import { LibraryFolderHeader } from "../ui/LibraryFolderHeader";
 import {
@@ -72,7 +72,7 @@ import {
 } from "../ui/library-grid";
 import { CardPreviewModal } from "../characters/CardPreviewModal";
 import { useTranslation as useUiTranslation } from "react-i18next";
-import { PanelLoadMoreBar } from "./PanelLoadMoreBar";
+import { PanelPagingFooter } from "./PanelPagingFooter";
 import { PanelListSkeleton } from "../ui/PanelStates";
 import { EmptyState } from "../ui/EmptyState";
 import {
@@ -837,11 +837,7 @@ export function PersonasPanel() {
         />
 
         {/* Expanded member list */}
-        <SmoothFolderContent
-          open={isExpanded}
-          className="ml-4 border-l border-[var(--border)]/20 pb-1 pl-1"
-          innerClassName="flex flex-col gap-0.5"
-        >
+        <TreeFolderContent open={isExpanded} className="pb-1">
           {subfolders.map(renderFolder)}
           {folderMemberIds.length === 0 ? (
             subfolders.length === 0 && (
@@ -1036,7 +1032,7 @@ export function PersonasPanel() {
               }}
             />
           )}
-        </SmoothFolderContent>
+        </TreeFolderContent>
       </div>
     );
   };
@@ -1189,7 +1185,7 @@ export function PersonasPanel() {
                 hasNextPage: personaPages.hasNextPage,
                 isFetchingNextPage: personaPages.isFetchingNextPage,
                 isFetchNextPageError: personaPages.isFetchNextPageError,
-                onNearEnd: () => void personaPages.fetchNextPage(),
+                onNearEnd: () => personaPages.fetchNextPage(),
               }
         }
         className="min-h-8 rounded-xl transition-colors"
@@ -1428,15 +1424,14 @@ export function PersonasPanel() {
       />
 
       {!clientOnlyPersonaFilterActive && personaPages.hasNextPage && (
-        <PanelLoadMoreBar
+        <PanelPagingFooter
+          kind="personas"
+          grid={grid}
+          empty={visibleRootPersonas.length === 0}
+          isFetchingNextPage={personaPages.isFetchingNextPage}
+          isFetchNextPageError={personaPages.isFetchNextPageError}
           onLoadMore={() => void personaPages.fetchNextPage()}
-          disabled={personaPages.isFetchingNextPage}
-          autoLoad={false}
-        >
-          {personaPages.isFetchingNextPage
-            ? localizeUi("ui.characters.characterlibraryview.loading")
-            : localizeUi("ui.panels.characterspanel.loadMoreValue1Loaded", { value1: personas.length })}
-        </PanelLoadMoreBar>
+        />
       )}
 
       {preview && (

@@ -4042,6 +4042,10 @@ test("Character Chat actions reuse mode selection and seed the chosen setup wiza
     await expect(gameWizard.getByText(characterName, { exact: true }).first()).toBeVisible();
     await gameWizard.getByRole("button", { name: "Close setup", exact: true }).click();
     await expect(gameWizard).toHaveCount(0);
+    // On a phone this notice lies over the More menu, and a pointer resting on it keeps it there.
+    const setupNotice = page.locator("[data-sonner-toast]").filter({ hasText: "Game setup dismissed." });
+    await setupNotice.getByRole("button", { name: "Close toast", exact: true }).click();
+    await expect(setupNotice).toHaveCount(0);
 
     await ensureCharacterPanelOpen();
     // The row actions belong to the list; the preview was opened from the grid.
@@ -11471,7 +11475,8 @@ test("mobile roleplay quick preset editor keeps marker and metadata controls com
       await expect(control).toBeVisible();
       const controlBox = await control.boundingBox();
       expect(controlBox).not.toBeNull();
-      if (controlBox) expect(controlBox.height).toBeLessThanOrEqual(32);
+      // As tall as the inputs of the editor, no more.
+      if (controlBox) expect(controlBox.height).toBeLessThanOrEqual(40);
     }
     await expect
       .poll(() => quickEditor.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
@@ -18807,7 +18812,9 @@ test("Roleplay setup agent category headers never cover agent rows while scrolli
     await expect(page.getByRole("heading", { name: "Enable agents", exact: true })).toBeVisible();
 
     const searchInput = page.getByPlaceholder("Search agents", { exact: true });
-    const agentList = searchInput.locator("xpath=../following-sibling::div[1]");
+    const agentList = searchInput.locator(
+      "xpath=ancestor::div[contains(@class, 'mari-chrome-field')]/following-sibling::div[1]",
+    );
     const writerHeader = agentList.getByText("Writer agents", { exact: true }).locator("..");
     const firstWriterRow = agentList.getByRole("button", { name: /^Writer One\b/u });
     await expect(firstWriterRow).toBeVisible();
@@ -20857,6 +20864,7 @@ const mobileBookmarkLabels = [
   "Tutorial",
   "Introduction to AI roleplay",
   "FAQ",
+  "Report a problem",
   "Achievements",
   "Widgets",
 ];
@@ -21772,7 +21780,7 @@ test("home browser hub scales cleanly and opens FAQ as a bookmark window", async
   });
   await expect(
     page.getByText(
-      `Feeling a little lost? It's not a skill issue yet, I am here to help! Ask me about the app, your setup, or what to do next. I can also create characters, lorebooks, agents, and extensions for you! Looking for a page? Press ${shortcutModifier}+K and type it.`,
+      `Feeling a little lost? It's not a skill issue yet, I am here to help! Ask me about the app, your setup, or what to do next. I can also create characters, lorebooks, agents, and extensions for you! Looking for a page? ${mobile ? "Pull down from the top bar" : `Press ${shortcutModifier}+K`} and type it.`,
       { exact: true },
     ),
   ).toBeVisible();
@@ -22909,7 +22917,7 @@ test("mobile reopening Echo Chamber and editing older Roleplay messages restore 
     await transcript.evaluate((element) => {
       element.scrollTop = 0;
     });
-    await page.getByRole("button", { name: "Load more", exact: true }).tap();
+    // Reaching the top loads the older page by itself.
     const older = page.locator(`[data-message-id="${olderMessageId}"]`);
     await expect(older).toBeAttached();
     await older.dispatchEvent("click");
@@ -23017,7 +23025,8 @@ test("mobile Load more stays reachable beside the collapsed Echo Chamber", async
       data: { enableAgents: true, activeAgentIds: ["echo-chamber"] },
     });
     expect(metadataResponse.ok()).toBeTruthy();
-    for (let index = 0; index < 24; index += 1) {
+    // Reaching the top loads two pages of 10 by itself; 40 messages leave one over, so Load more stays.
+    for (let index = 0; index < 40; index += 1) {
       const messageResponse = await page.request.post(`/api/chats/${chat.id}/messages`, {
         data: {
           role: index % 2 === 0 ? "user" : "assistant",
@@ -24759,10 +24768,10 @@ test("Conversation media searches match GIFs and internal presses keep the picke
     await mediaButton.click();
     const mediaPicker = page.locator("[data-conversation-media-picker]:visible");
     await expect(mediaPicker).toBeVisible();
-    const emojiSearchInput = page.getByRole("textbox", { name: "Search emojis", exact: true });
+    const emojiSearchInput = page.getByRole("searchbox", { name: "Search emojis", exact: true });
     const emojiSearchStyle = await emojiSearchInput.evaluate((input) => {
       const style = getComputedStyle(input);
-      const shellStyle = getComputedStyle(input.parentElement!);
+      const shellStyle = getComputedStyle(input.closest(".mari-chrome-field")!);
       return {
         backgroundColor: shellStyle.backgroundColor,
         borderRadius: shellStyle.borderRadius,
@@ -24785,7 +24794,7 @@ test("Conversation media searches match GIFs and internal presses keep the picke
     const searchInput = picker.getByPlaceholder("Search kaomoji…");
     const kaomojiSearchStyle = await searchInput.evaluate((input) => {
       const inputStyle = getComputedStyle(input);
-      const shellStyle = getComputedStyle(input.parentElement!);
+      const shellStyle = getComputedStyle(input.closest(".mari-chrome-field")!);
       return {
         backgroundColor: shellStyle.backgroundColor,
         borderRadius: shellStyle.borderRadius,
@@ -24798,10 +24807,10 @@ test("Conversation media searches match GIFs and internal presses keep the picke
     await expect(mediaPicker).toBeVisible();
 
     await mediaPicker.getByRole("tab", { name: "GIFs", exact: true }).click();
-    const gifSearchInput = page.getByRole("textbox", { name: "Search for GIFs", exact: true });
+    const gifSearchInput = page.getByRole("searchbox", { name: "Search for GIFs", exact: true });
     const gifSearchStyle = await gifSearchInput.evaluate((input) => {
       const inputStyle = getComputedStyle(input);
-      const shellStyle = getComputedStyle(input.parentElement!);
+      const shellStyle = getComputedStyle(input.closest(".mari-chrome-field")!);
       return {
         backgroundColor: shellStyle.backgroundColor,
         borderRadius: shellStyle.borderRadius,
@@ -24870,7 +24879,7 @@ test("media pickers persist and surface recently used items", async ({ page }, t
     const recentEmoji = mediaPicker.locator('[data-recent-media="emoji"]');
     await expect(recentEmoji).toContainText("Recently used");
     await expect(recentEmoji.getByRole("button", { name: "hot pepper" })).toBeVisible();
-    const emojiSearch = mediaPicker.getByRole("textbox", { name: "Search emojis" });
+    const emojiSearch = mediaPicker.getByRole("searchbox", { name: "Search emojis" });
     await emojiSearch.fill("test tube");
     await mediaPicker.getByRole("button", { name: /test tube/i }).click();
     await expect(mediaPicker).toBeHidden();

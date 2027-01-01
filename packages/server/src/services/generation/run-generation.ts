@@ -7,6 +7,7 @@ import {
   type NarratedSave,
   tellFoeRolls,
 } from "../game/narrated-foes.service.js";
+import { withAskedBuy, withPaidCheckOnce } from "../game/asked-buys.js";
 import { type ToldRound, writeToldRound } from "../game/narrated-round.service.js";
 import type { ToldFightAttacks } from "../game/ruleset-attack-check.service.js";
 import { isDeepStrictEqual } from "../../platform/deep-equal.js";
@@ -49,7 +50,12 @@ import {
   resolveShownTrackers,
   utf8ByteLength,
   bytesToBase64,
+  collectGameDmTurn,
+  gameDmPublicText,
+  gameDmSettingsFromMetadata,
+  hasGameDmTag,
 } from "@marinara-engine/shared";
+import { withFightLeftToStory } from "../game/cya-rules.js";
 import { GAME_STARTING_GEAR_TAKEN_KEY, readGameStartingGearTaken } from "../game/game-starting-gear.service.js";
 import {
   currentRoomGeneration,
@@ -1099,6 +1105,8 @@ import {
   checkIssuedD20s,
   checkRecordsAsHistoryNotes,
   loadSkillCheckModifierContext,
+  noteEndedTracks,
+  type EndedTracks,
   type SkillCheckModifierContext,
   playerSubmittedD20Faces,
   submittedRoomTurn,
@@ -1867,7 +1875,16 @@ export function createGenerationRunner(
       currentTurnUserMessage = userMsg;
 
       // Mirror user message to Discord (deferred — personaName resolved later)
-      pendingUserDiscordMsg = discordWebhookUrl && input.userMessage ? input.userMessage : "";
+      // A DM's turn shows only its public action there: the scene comes as the Game Master's reply, and the DM's
+      // notes are secret.
+      pendingUserDiscordMsg =
+        discordWebhookUrl && input.userMessage
+          ? requestChatMode === "game" &&
+            gameDmSettingsFromMetadata(earlyMeta).mode !== "ai" &&
+            hasGameDmTag(input.userMessage)
+            ? gameDmPublicText(input.userMessage)
+            : input.userMessage
+          : "";
     }
 
     const impersonateConnectionOverride = input.impersonate
@@ -2866,6 +2883,14 @@ export function createGenerationRunner(
           .map((message: any) => message.id),
       );
       const initialLatestUserMessageId = [...chatMessages].reverse().find((message) => message.role === "user")?.id;
+      // A fight left to the story does not open its screen again with the reply that goes on telling it, whatever writes
+      // that reply's last words. What the player sent is read before the reply is saved.
+      const sentBeforeReply =
+        requestChatMode === "game" && !input.impersonate
+          ? (await gameRepliesBefore(db, input.chatId, input.regenerateMessageId ?? input.continueMessageId ?? null))
+              .player
+          : null;
+      const leftToStory = (text: string) => withFightLeftToStory(text, sentBeforeReply);
       // Names in a sent clip's prompt ("Alice: …") stay in its history note; read once, on the first note.
       let chatSpeakerNamesPromise: Promise<string[]> | null = null;
       const getChatSpeakerNames = () => (chatSpeakerNamesPromise ??= resolveChatSpeakerNames(chars, chat));
@@ -6531,6 +6556,20 @@ export function createGenerationRunner(
             canGenerateBackgrounds: gmCtx.canGenerateBackgrounds,
             artStylePrompt: gmCtx.artStylePrompt,
             addressMode,
+            ...(gmCtx.dm
+              ? {
+                  dm: gmCtx.dm,
+                  dmTurn: input.impersonate
+                    ? null
+                    : // Only the chat's own messages: an injected lorebook entry can be an assistant row and end
+                      // the look back before the DM's message.
+                      collectGameDmTurn(
+                        finalMessages.filter(
+                          (message) => message.contextKind !== "injection" && message.contextKind !== "prompt",
+                        ),
+                      ),
+                }
+              : {}),
             playerDiceRollSubmitted,
             // One-request dice (#6215). Off, the three fields below are inert.
             oneRequestDice: oneRequestDiceTurn,
@@ -11055,6 +11094,8 @@ export function createGenerationRunner(
           /** Live sheet state after any check in this turn bought something with a pool. Set by the
            *  check pass and read by the sheet-command pass, which is the order they happened in. */
           let checkSpendLive: RulesetLiveStates | null = null;
+          // The counters its checks brought to an end they stay at.
+          const checkEnded: EndedTracks = {};
           /**
            * The live sheet state THIS TURN starts from, read once and shared by both passes.
            *
@@ -11115,6 +11156,12 @@ export function createGenerationRunner(
               fullResponse = unruled;
               contentReplaced = true;
             }
+          }
+
+          const keptInStory = leftToStory(fullResponse);
+          if (keptInStory !== fullResponse) {
+            fullResponse = keptInStory;
+            contentReplaced = true;
           }
 
           // ── LOG_LEVEL=debug or Settings -> Advanced -> Debug mode: log full response + usage to server console ──
@@ -11318,7 +11365,7 @@ export function createGenerationRunner(
                 targetCharId,
                 conn.model,
               );
-              fullResponse = promotableThinking;
+              fullResponse = leftToStory(promotableThinking);
               fullThinking = "";
               providerThinking = "";
               replyThinking = "";
@@ -11517,6 +11564,25 @@ export function createGenerationRunner(
           // The outcome rewrite must see the commands it is asked to retain or reject.
           const gameDraftWithCommands = fullResponse;
 
+          // What the player said they pay on a roll goes on the check, where the reply forgot it.
+          if (
+            chatMode === "game" &&
+            !input.impersonate &&
+            chatMeta.gameRuleset &&
+            /\[skill_check:/iu.test(fullResponse)
+          ) {
+            const sheets = await loadGameRulesetSheetContext(db, input.chatId);
+            const paid =
+              sheets &&
+              withAskedBuy(
+                fullResponse,
+                sheets.definition,
+                (await gameRepliesBefore(db, input.chatId, input.regenerateMessageId ?? null)).player ?? "",
+                sheets.playerName ?? "",
+              );
+            if (paid) fullResponse = withPaidCheckOnce(paid, sheets.playerName ?? "");
+          }
+
           // One-request dice: the chance pass, branch arm (#6215)
           // One session per turn, two insertion points. This is the first: before spatial
           // extraction and before the package-verb strip, so a discarded half's commands are
@@ -11524,14 +11590,28 @@ export function createGenerationRunner(
           // table is not fetched until below — so it runs immediately after that strip instead.
           // The wrapper never throws out: on an internal failure the turn is saved with a notice
           // and the affected tags are left sparse.
+          // A failed roll that is paid for now is in the reply before this one.
+          const replyBefore = () => {
+            const last = chatMessages.filter((message: any) => message.role === "assistant").at(-1);
+            return typeof last?.content === "string" ? last.content : undefined;
+          };
           const gameChanceSession =
             chatMode === "game" && !input.impersonate && isOneRequestDiceEnabled(chatMeta)
               ? createGameTurnChanceSession({
                   db,
                   chatId: input.chatId,
+                  lastReply: replyBefore,
                   playerD20s,
                   roomD20s: roomTurn?.byName,
-                  loadModifierContext: () => withToldFight(loadSkillCheckModifierContext(db, input.chatId)),
+                  loadModifierContext: async () =>
+                    withToldFight(
+                      loadSkillCheckModifierContext(
+                        db,
+                        input.chatId,
+                        await turnStartRulesetLive(),
+                        input.regenerateMessageId,
+                      ),
+                    ),
                 })
               : null;
           if (gameChanceSession) {
@@ -11635,7 +11715,9 @@ export function createGenerationRunner(
                   loadSkillCheckModifierContext(
                     db,
                     input.chatId,
-                    await turnStartRulesetLive(),
+                    gameChanceSession?.spentLive
+                      ? { ...(await turnStartRulesetLive()), ...gameChanceSession.spentLive }
+                      : await turnStartRulesetLive(),
                     input.regenerateMessageId,
                   ),
                 ),
@@ -11651,6 +11733,7 @@ export function createGenerationRunner(
                     engineRecords: gameChanceSession.engineRecords,
                     engineDice: gameChanceSession.engineDice,
                     branchResults: gameChanceSession.branchResults,
+                    pushesUsed: gameChanceSession.pushesUsed,
                   }
                 : {}),
               // Keyed on the pin being PRESENT, not on it resolving. A pin the install cannot
@@ -11685,7 +11768,13 @@ export function createGenerationRunner(
             // A check that BOUGHT something (a point of will for an automatic success) paid for it
             // before the dice were thrown, so the points are already gone. That state is what the
             // sheet-command pass below has to start from, or its own writes would put them back.
-            if (rolled.live) checkSpendLive = rolled.live;
+            if (rolled.live || gameChanceSession?.spentLive)
+              checkSpendLive = { ...gameChanceSession?.spentLive, ...rolled.live };
+            for (const [who, tracks] of [
+              ...Object.entries(gameChanceSession?.endedTracks ?? {}),
+              ...Object.entries(rolled.ended ?? {}),
+            ])
+              noteEndedTracks(checkEnded, who, tracks);
             const generalRolls = resolveGameDiceRequests(
               rolled.content,
               toolDiceRollResults,
@@ -11860,6 +11949,7 @@ export function createGenerationRunner(
                 persona ? personaName : null,
                 chatMeta.gameRuleset != null,
               ).trim();
+              narration = leftToStory(narration);
               fullResponse = [narration, ...records].join("\n");
               if (hierarchicalMapsEnabledForChat) {
                 const spatial = extractAssistantSpatialDirective(fullResponse);
@@ -11929,6 +12019,7 @@ export function createGenerationRunner(
                   party: inventoryParty,
                 },
               );
+              if (sheetContext) sheetContext.ended = checkEnded;
               turnSheetContext = sheetContext;
               if (sheetContext) {
                 // What the places the party has been in did to it (1.362), applied with the reply's own.
@@ -17432,6 +17523,7 @@ export function createGenerationRunner(
                         );
                       }
                     }
+                    sanitizedEditedText = leftToStory(sanitizedEditedText);
                     const changes = Array.isArray(edData.changes)
                       ? (edData.changes as Array<{ description: string }>)
                       : [{ description: "Rewrote the assistant response." }];

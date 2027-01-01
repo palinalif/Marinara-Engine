@@ -11,6 +11,7 @@ You do not have to use every mechanic. You can skip combat and dice and play for
 - [Game Mode: Combat](combat.md): encounters, the action menu, damage math and quick-time events.
 - [Game Mode: MRPG Classes](mrpg-classes.md): choosing classes, stats, levels and promotions, the class sheet, shared games, and moving a Legacy game over.
 - [Game Mode: Story Settings](story-settings.md): content rating, story style, violence and content boundaries.
+- [Game Mode: Running a Game as the DM](running-as-dm.md): write the scenes yourself while the AI handles the rules, as DM or Co-DM.
 - [Game Mode: Party and NPCs](party-and-npcs.md): Character profiles, sheets and the Adventure journal.
 - [Game Mode: Sessions and Saves](sessions-and-saves.md): ending and starting sessions, history and checkpoints.
 - [Game Mode: Map, Time, and Weather](map-time-weather.md): map views, the clock, weather and morale.
@@ -53,7 +54,7 @@ If it did not work, see [World generation fails with a JSON or 422 error](#world
 | Step | What you set |
 | --- | --- |
 | **Connection** | **Game name**, the **Model** that runs the GM, and an optional **Scene effects model**. Every new game is a **VN** game. |
-| **World** | Genre, setting, tone, difficulty, content rating, story style, violence, content boundaries and language. **Combat preference** is **Turn-based**, **Tactical** or **Narrated** (see [Combat](combat.md)). Every new game plays on **MRPG** (Marinara RPG) classes (see [MRPG classes](mrpg-classes.md)). When a ruleset is installed, a **Rules** choice appears (see [Choose rules](#choose-rules)). |
+| **World** | Genre, setting, tone, difficulty, content rating, story style, violence, content boundaries and language. **Combat preference** is **Turn-based**, **Tactical**, **Choose Your Action** or **Narrated** (see [Combat](combat.md)). Every new game plays on **MRPG** (Marinara RPG) classes (see [MRPG classes](mrpg-classes.md)). When a ruleset is installed, a **Rules** choice appears (see [Choose rules](#choose-rules)). |
 | **Party** | Your persona (the character you play), **Game Master mode**, party members and **GM intro message** (see [The GM intro message](#the-gm-intro-message)). Each member's starting MRPG tree comes from the **Game mode** section of their card (see [Choose a character's trees](mrpg-classes.md#choose-a-characters-trees)). |
 | **Goals** | What you want from the adventure. |
 | **Lorebooks** | Lorebooks the GM treats as canon. A lorebook is a set of background world facts. See [Lorebooks](../lorebooks/overview.md). |

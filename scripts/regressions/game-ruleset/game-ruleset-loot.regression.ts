@@ -37,6 +37,7 @@ import {
   type RulesetCatalogEntry,
   type RulesetDefinition,
   dropGameLootRepeats,
+  GAME_SPENT_LINE,
   GAME_LOOT_GIVEN_LINE,
 } from "../../../packages/shared/src/index.js";
 import { getCapabilityPackageInstallIssue } from "../fixtures/ruleset-harness.js";
@@ -911,6 +912,23 @@ try {
       "each drop once, at its count; a second Staff and other coins stay",
     );
     assert.equal(dropGameLootRepeats(reply, "OUTCOME: VICTORY"), reply, "no loot line, nothing taken");
+    const shot = '[inventory: action="remove" item="Cartridge, pistol" count="2"]';
+    const spent = `${GAME_SPENT_LINE}Cartridge, pistol x2, 22 left in all their bags.`;
+    assert.equal(
+      dropGameLootRepeats(`${shot}${shot}`, spent),
+      shot,
+      "what was fired goes once, with a comma in its name",
+    );
+    assert.equal(
+      dropGameLootRepeats(shot.replace("]", ' result="ok"]'), spent),
+      "",
+      "whatever result the reply claims",
+    );
+    const two = "[inventory: action=add item='Rope' item='Staff']";
+    assert.equal(dropGameLootRepeats(two, recap), two, "a tag is read as the bags read it: this one adds the rope");
+    assert.equal(dropGameLootRepeats("[inventory: action=add item='Staff']", recap), "");
+    const handed = "[inventory: action=add item='Staff' to='Bram']";
+    assert.equal(dropGameLootRepeats(handed, recap), handed, "handing it over is no second one");
   }
 
   console.log(

@@ -26,9 +26,10 @@ export type GameGmMode = "standalone" | "character";
  * The combat styles the engine ships with.
  * - `classic`: existing cinematic JRPG menu combat (GameCombatUI + combat.service).
  * - `tactical`: Fire Emblem / FFT style grid battle (tactical-combat feature engine).
+ * - `cya`: Choose Your Action, one fighter's few choices at a time (cya-combat).
  * - `narrated`: no battle screen; the Game Master tells the fight in the story.
  */
-export const BUILT_IN_GAME_COMBAT_STYLES = ["classic", "tactical", "narrated"] as const;
+export const BUILT_IN_GAME_COMBAT_STYLES = ["classic", "tactical", "cya", "narrated"] as const;
 export type BuiltInGameCombatStyle = (typeof BUILT_IN_GAME_COMBAT_STYLES)[number];
 
 /**
@@ -217,6 +218,10 @@ export interface GameNpc {
   role?: string;
   /** The voice the player picked for this NPC in the Adventure Journal (#10907). Absent is the automatic voice. */
   ttsVoice?: GameNpcVoice | null;
+  /** A person a human DM added on the DM screen: the Game Master is told their look and secret every turn. */
+  dmAdded?: boolean;
+  /** What the players don't know about them yet (only the Game Master reads it). */
+  secret?: string;
 }
 
 /** A text to speech voice picked for one NPC or the GM, and the voice source it belongs to (`getTTSVoiceSourceKey`). */
@@ -277,6 +282,18 @@ export interface GameSetupConfig {
   /** Subjects the player never wants in the story, one per line: hard limits in every prompt that
    *  writes story, whatever the style and rating text. */
   contentBoundaries?: string | null;
+  /** Who runs the game (constants/game-dm-mode.ts): "co" adds a human Co-DM who directs the AI Game Master,
+   *  "player" makes the human the Dungeon Master, who writes the scenes the AI Game Master stages. Absent or
+   *  "ai" is the AI Game Master alone, as every game before it. */
+  dmMode?: import("../constants/game-dm-mode.js").GameDmMode;
+  /** With a human DM, the AI Game Master may start fights on its own. Absent is off: the DM calls every fight. */
+  dmAiStartsFights?: boolean;
+  /** With `dmMode` "player", whether the AI Game Master plays the party members no human plays. Absent is on. */
+  dmAiPlaysParty?: boolean;
+  /** The story the human wrote for the campaign. The Game Master follows it in every mode and never rewrites it. */
+  dmStory?: string | null;
+  /** With `dmMode` "player", the opening scene the DM wrote: the game starts by staging it. */
+  dmOpening?: string | null;
   /** Classic Game Mode or the Overworld RPG (see `GameStyle`), stored as `chat.metadata.gameStyle`.
    *  Absent in setups made before the choice: read as Overworld with a world, Classic without. */
   gameStyle?: GameStyle;
@@ -588,6 +605,10 @@ export interface SkillCheckResult {
    * cover it, so a record never claims a charm that did nothing.
    */
   used?: string;
+  /** What was bought on it by the ruleset's `buys` and what that left (1.880): "Luck, 7 times (Luck 38)". */
+  bought?: string;
+  /** What the roll wrote on the sheet by itself, by the ruleset's `marks` (1.880): "Stress 5; Trauma 1". */
+  marked?: string;
   /** How many dice a bought re-throw replaced. Absent when none were. */
   rerolled?: number;
   /**
@@ -978,6 +999,8 @@ export interface CombatSummary {
   /** What a ruleset fight really ended on, in the ruleset's own numbers. Present only for a fight
    *  the ruleset resolved, and the recap is written from it instead of the shares above. */
   ruleset?: import("../features/ruleset-combat/types.js").RulesetEncounterSummary;
+  /** A Choose Your Action fight: how it ended, and the recap in its own words in place of the numbers above. */
+  cya?: { kind: import("../features/cya-combat/types.js").CyaOutcomeKind; lines: string[] };
 }
 
 // Cinematic Direction

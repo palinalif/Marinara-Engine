@@ -122,7 +122,7 @@ import {
   useUpdateLibraryFolder,
   type LibraryFolder,
 } from "../../hooks/use-library-folders";
-import { SmoothFolderContent } from "../ui/SmoothFolderContent";
+import { TreeFolderContent } from "../ui/TreeFolderContent";
 import { buildFolderCollapseActions, LibraryToolbar, useFolderExpansion } from "../ui/LibraryToolbar";
 import { LibraryFolderHeader } from "../ui/LibraryFolderHeader";
 import { AgentArtwork } from "../agents/AgentArtwork";
@@ -1650,11 +1650,7 @@ export function AgentsPanel() {
           onMove={() => void handleMoveFolder(folder)}
           onDelete={() => handleDeleteFolder(folder)}
         />
-        <SmoothFolderContent
-          open={isExpanded}
-          className="ml-4 border-l border-[var(--border)]/20 pb-1 pl-1"
-          innerClassName="flex flex-col gap-0.5"
-        >
+        <TreeFolderContent open={isExpanded} className="pb-1">
           {subfolders.map(renderAgentFolder)}
           {folderAgents.length === 0
             ? subfolders.length === 0 && (
@@ -1663,7 +1659,7 @@ export function AgentsPanel() {
                 </p>
               )
             : folderAgents.map((agent) => renderFolderAgentCard(agent))}
-        </SmoothFolderContent>
+        </TreeFolderContent>
       </div>
     );
   };
@@ -2644,7 +2640,7 @@ function TilePacksSection() {
             label={t("game.tilePacks.chooseFor", { family: familyLabel(family) })}
             value={library.selection[family] ?? ""}
             onChange={(next) => choose.mutate({ family, packId: next || null })}
-            className="mari-chrome-field h-8 max-w-[55%] py-0 pl-2.5 pr-7 text-[0.6875rem]"
+            className="mari-chrome-field mari-chrome-field--compact max-w-[55%]"
             options={[
               {
                 value: "",
